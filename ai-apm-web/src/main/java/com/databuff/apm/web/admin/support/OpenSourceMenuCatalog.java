@@ -15,6 +15,7 @@ public final class OpenSourceMenuCatalog {
         List<Map<String, Object>> menus = new ArrayList<>();
         menus.add(menu(0, 17, "AI 平台", "/aiPlatform", "db-icon-ai", true, false, 0.5, false, false));
         menus.add(menu(17, 1701, "AI 对话", "/aiPlatform/chat", null, true, true, 1, false, false));
+        menus.add(menu(17, 1706, "DSH对话", "/aiPlatform/dsh", null, true, true, 1.5, false, false));
         menus.add(menu(17, 1702, "工具管理", "/aiPlatform/tools", null, true, true, 2, false, false));
         menus.add(menu(17, 1703, "技能管理", "/aiPlatform/skills", null, true, true, 3, false, false));
         menus.add(menu(17, 1704, "数字专家", "/aiPlatform/experts", null, true, true, 4, false, false));

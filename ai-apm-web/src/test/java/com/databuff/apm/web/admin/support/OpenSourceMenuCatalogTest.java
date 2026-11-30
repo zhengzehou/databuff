@@ -24,7 +24,7 @@ class OpenSourceMenuCatalogTest {
                 .containsEntry("id", 1701)
                 .containsEntry("name", "AI 对话")
                 .containsEntry("path", "/aiPlatform/chat");
-        assertThat(menus.get(5))
+        assertThat(menus.get(6))
                 .containsEntry("id", 1)
                 .containsEntry("name", "全局大盘")
                 .containsEntry("path", "/cockpit")
@@ -42,6 +42,7 @@ class OpenSourceMenuCatalogTest {
 
         assertThat(aiPlatformPaths).containsExactly(
                 "/aiPlatform/chat",
+                "/aiPlatform/dsh",
                 "/aiPlatform/experts",
                 "/aiPlatform/skills",
                 "/aiPlatform/tools");

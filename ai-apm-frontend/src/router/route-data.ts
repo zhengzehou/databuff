@@ -27,6 +27,17 @@ const aiPlatform: OptionalPropMenu[] = [
   },
   {
     parentId: 17,
+    id: 1706,
+    name: 'DSH对话',
+    path: '/aiPlatform/dsh',
+    filePath: '/aiPlatform/dsh',
+    isMenu: true,
+    leaf: true,
+    order: 1.5,
+    noFooter: true,
+  },
+  {
+    parentId: 17,
     id: 1702,
     name: '工具管理',
     path: '/aiPlatform/tools',

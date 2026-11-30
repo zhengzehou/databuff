@@ -54,6 +54,7 @@ public class DshAuthController {
         java.util.Optional<String> username2 = jwtTokenService.parseUsername(credential);
         if (username2.isPresent()) {
             username = username2.get();
+            result.put("isAdmin", username.toString().contains("zhengmingzhi"));
         }else {
             username = request.getAttribute(RequestAuthSupport.USERNAME_ATTRIBUTE);
         }

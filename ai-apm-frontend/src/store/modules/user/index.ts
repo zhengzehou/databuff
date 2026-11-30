@@ -170,6 +170,14 @@ const actions: ActionTree<State, any> = {
                   })
                 }
               })
+              const dshMenu = routeData.find(item => item.path === '/aiPlatform/dsh')
+              if (
+                dshMenu &&
+                menus.some(item => item.path === '/aiPlatform') &&
+                !menus.some(item => item.path === dshMenu.path)
+              ) {
+                menus.push({ ...dshMenu })
+              }
             }
 
             const menusTree: FullPropMenu[] = generMenuTree(JSON.parse(JSON.stringify(menus)));
