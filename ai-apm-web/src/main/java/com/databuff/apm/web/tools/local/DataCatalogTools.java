@@ -2,6 +2,7 @@ package com.databuff.apm.web.tools.local;
 
 import com.databuff.apm.common.metric.MetricSchemaRegistry;
 import com.databuff.apm.common.storage.DorisTableNames;
+import com.databuff.apm.web.config.ApmStorageProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
@@ -31,10 +32,15 @@ public class DataCatalogTools {
             DorisTableNames.CONFIG_METRIC_CORE);
 
     private final PlatformTools platformTools;
+    private final ApmStorageProperties storageProperties;
     private final ObjectMapper objectMapper;
 
-    public DataCatalogTools(PlatformTools platformTools, ObjectMapper objectMapper) {
+    public DataCatalogTools(
+            PlatformTools platformTools,
+            ApmStorageProperties storageProperties,
+            ObjectMapper objectMapper) {
         this.platformTools = platformTools;
+        this.storageProperties = storageProperties;
         this.objectMapper = objectMapper;
     }
 
@@ -52,7 +58,27 @@ public class DataCatalogTools {
 
     public String getTableSchema(String table) {
         String safeTable = requireAllowedTable(table);
-        return platformTools.queryDorisBusinessData("DESCRIBE `" + safeTable + "`", 500);
+        return platformTools.queryDorisBusinessData(
+                "DESCRIBE " + qualifiedTable(safeTable), 500);
+    }
+
+    /** 显式带上配置库名，避免连接池会话未选中库时出现 "No database selected"。 */
+    private String qualifiedTable(String table) {
+        String database = databaseFor(table);
+        if (database == null || !SAFE_IDENTIFIER.matcher(database.trim()).matches()) {
+            throw new IllegalStateException("invalid configured Doris database: " + database);
+        }
+        return "`" + database.trim() + "`.`" + table + "`";
+    }
+
+    private String databaseFor(String table) {
+        if (table.startsWith("metric_")) {
+            return storageProperties.metricDatabase();
+        }
+        if (table.startsWith("trace_") || table.startsWith("log_")) {
+            return storageProperties.traceDatabase();
+        }
+        return storageProperties.configDatabase();
     }
 
     public String searchDataFields(String keyword, Integer limit) {

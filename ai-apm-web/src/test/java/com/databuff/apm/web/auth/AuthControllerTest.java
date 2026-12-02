@@ -12,7 +12,8 @@ class AuthControllerTest {
     private final AuthService authService = new AuthService(
             new JwtTokenService(new JwtProperties("s", 3600)),
             new PortalUserManagementService("admin", "Databuff@123"),
-            new SessionIdleSettingsService());
+            new SessionIdleSettingsService(),
+            org.mockito.Mockito.mock(PassportLoginClient.class));
 
     @Test
     void loginReturnsToken() {

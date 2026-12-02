@@ -18,6 +18,8 @@ public class PrometheusProperties {
     private int connectTimeoutMs = 3_000;
     private int readTimeoutMs = 10_000;
     private int maxRangeSeconds = 7 * 24 * 60 * 60;
+    /** 早于 now 该秒数的数据走历史源；应小于实时库保留期，默认 6 天（保留期实测 7 天）。 */
+    private int historicalCutoffSeconds = 6 * 24 * 60 * 60;
     private int maxDataPoints = 720;
     private int maxConcurrentQueries = 6;
 
@@ -74,7 +76,16 @@ public class PrometheusProperties {
     }
 
     public int maxRangeSeconds() {
-        return clamp(maxRangeSeconds, 60, 30 * 24 * 60 * 60, 7 * 24 * 60 * 60);
+        return clamp(maxRangeSeconds, 60, 90 * 24 * 60 * 60, 7 * 24 * 60 * 60);
+    }
+
+    public int historicalCutoffSeconds() {
+        return clamp(historicalCutoffSeconds, 3_600, 30 * 24 * 60 * 60, 6 * 24 * 60 * 60);
+    }
+
+    /** 历史源与实时源的分界时刻（epoch 秒）。 */
+    public long historicalCutoffEpochSeconds(long nowEpochSeconds) {
+        return nowEpochSeconds - historicalCutoffSeconds();
     }
 
     public int maxDataPoints() {
@@ -215,6 +226,14 @@ public class PrometheusProperties {
 
     public void setMaxRangeSeconds(int maxRangeSeconds) {
         this.maxRangeSeconds = maxRangeSeconds;
+    }
+
+    public int getHistoricalCutoffSeconds() {
+        return historicalCutoffSeconds;
+    }
+
+    public void setHistoricalCutoffSeconds(int historicalCutoffSeconds) {
+        this.historicalCutoffSeconds = historicalCutoffSeconds;
     }
 
     public int getMaxDataPoints() {

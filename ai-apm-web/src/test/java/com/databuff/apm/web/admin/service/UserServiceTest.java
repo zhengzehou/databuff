@@ -20,9 +20,11 @@ class UserServiceTest {
             new AuthService(
                     new JwtTokenService(new JwtProperties("secret", 3600)),
                     portalUsers,
-                    new SessionIdleSettingsService()),
+                    new SessionIdleSettingsService(),
+                    org.mockito.Mockito.mock(com.databuff.apm.web.auth.PassportLoginClient.class)),
             portalUsers,
-            null);
+            null,
+            new com.databuff.apm.web.auth.PasswordAesUtil("0123456789abcdef"));
 
     @Test
     void loginReturnsPortalToken() {

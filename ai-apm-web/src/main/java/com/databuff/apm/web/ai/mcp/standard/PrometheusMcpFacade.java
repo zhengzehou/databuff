@@ -62,9 +62,15 @@ public class PrometheusMcpFacade {
         }
         Map<String, Object> config = new LinkedHashMap<>();
         config.put("endpoint", properties.baseUrl());
+        config.put("apiPrefix", properties.apiPrefix());
+        config.put("historicalEndpoint", properties.historicalBaseUrl());
+        config.put("historicalApiPrefix", properties.historicalApiPrefix());
         config.put("headers", headers);
         config.put("timeoutSeconds", Math.max(1, properties.readTimeoutMs() / 1_000));
         config.put("maxResponseBytes", 2_000_000);
+        config.put("maxRangeSeconds", properties.maxRangeSeconds());
+        config.put("maxDataPoints", properties.maxDataPoints());
+        config.put("historicalCutoffSeconds", properties.historicalCutoffSeconds());
         Instant now = Instant.now();
         try {
             return provider.create(new AiToolDefinition(

@@ -31,6 +31,8 @@ public class DorisReadQueryService {
     private static final Pattern LINE_COMMENT = Pattern.compile("(?m)--.*?$");
     private static final Pattern MULTI_STATEMENT = Pattern.compile(";\\s*\\S");
     private static final Pattern STRING_LITERAL = Pattern.compile("'([^']|'')*'|\"([^\"]|\"\")*\"");
+    /** Database name is interpolated into {@code USE `db`}; keep it a plain identifier. */
+    private static final Pattern SAFE_DATABASE = Pattern.compile("[A-Za-z0-9_]{1,64}");
     private static final Pattern SENSITIVE_LLM_CREDENTIAL_IDENTIFIER = Pattern.compile(
             "(?i)(?<![A-Za-z0-9_$])`?(config_llm_provider|api_key_cipher)`?(?![A-Za-z0-9_$])");
     /** Applied only to SELECT/WITH after stripping string literals. */
@@ -69,12 +71,11 @@ public class DorisReadQueryService {
         }
         try (Connection connection = dorisDataSource.getConnection();
              Statement statement = connection.createStatement()) {
-            // Web JDBC URL has no default database; pin to config DB like repository SQL does via qualification.
-            if (defaultDatabase != null && !defaultDatabase.isBlank()) {
-                connection.setCatalog(defaultDatabase);
-            }
             statement.setMaxRows(limit);
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
+            // 连接池复用时 JDBC 会话的默认库并不可靠（setCatalog 可能被驱动/连接池跳过），
+            // 在同一个 Statement 上显式 USE，确保后续非限定表名一定能解析到配置库。
+            selectDatabase(statement);
             boolean hasResult = statement.execute(normalized);
             if (!hasResult) {
                 return new QueryResult(List.of(), List.of(), 0, normalized, defaultDatabase);
@@ -85,6 +86,16 @@ public class DorisReadQueryService {
         } catch (SQLException e) {
             throw new IllegalArgumentException("Doris query failed: " + e.getMessage(), e);
         }
+    }
+
+    private void selectDatabase(Statement statement) throws SQLException {
+        if (defaultDatabase == null || defaultDatabase.isBlank()) {
+            return;
+        }
+        if (!SAFE_DATABASE.matcher(defaultDatabase).matches()) {
+            throw new SQLException("invalid configured Doris database: " + defaultDatabase);
+        }
+        statement.execute("USE `" + defaultDatabase + "`");
     }
 
     static String normalizeSql(String sql) {

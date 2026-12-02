@@ -71,8 +71,9 @@ apm:
     # Server-side Prometheus HTTP API used by the service-detail CVM tab.
     enabled: ${APM_PROMETHEUS_ENABLED:true}
     base-url: ${APM_PROMETHEUS_BASE_URL:https://opt.uletm.com/prometheus}
-    # Use the historical source when the requested time is at or before seven days ago.
+    # 早于 historical-cutoff-seconds 的数据走历史源；默认 6 天，比实时库 7 天保留期留 1 天余量。
     historical-base-url: ${APM_PROMETHEUS_HISTORICAL_BASE_URL:http://opt3.uletm.com/prometheus/206204}
+    historical-cutoff-seconds: ${APM_PROMETHEUS_HISTORICAL_CUTOFF_SECONDS:518400}
     historical-api-prefix: ${APM_PROMETHEUS_HISTORICAL_API_PREFIX:/api/v1}
     api-prefix: ${APM_PROMETHEUS_API_PREFIX:/api/v1}
     job: ${APM_PROMETHEUS_JOB:}

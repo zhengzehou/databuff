@@ -63,7 +63,8 @@ class DorisReadQueryServiceExecutionTest {
         assertThat(result.rowCount()).isEqualTo(2);
         assertThat(result.database()).isEqualTo("config");
         assertThat(result.sql()).isEqualTo("SELECT * FROM t");
-        verify(connection).setCatalog("config");
+        verify(statement).execute("USE `config`");
+        verify(statement).execute("SELECT * FROM t");
         verify(statement).setMaxRows(100);
         verify(statement).setQueryTimeout(30);
     }
@@ -93,6 +94,17 @@ class DorisReadQueryServiceExecutionTest {
         DorisReadQueryService.QueryResult result = service.query("SELECT * FROM t", 2);
 
         assertThat(result.rows()).hasSize(2);
+    }
+
+    @Test
+    void rejectsUnsafeConfiguredDatabaseBeforeQuery() throws Exception {
+        DorisReadQueryService unsafe = new DorisReadQueryService(
+                dataSource, availability, new ApmStorageProperties("metric", "trace", "config; DROP"));
+
+        assertThatThrownBy(() -> unsafe.query("SELECT 1", null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("invalid configured Doris database");
+        verify(statement, never()).execute("SELECT 1");
     }
 
     @Test

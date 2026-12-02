@@ -13,15 +13,13 @@
 <script lang="ts">
 import { Vue, Component } from 'vue-property-decorator';
 
-const DSH_TOKEN = 'CRGkvHstW-W8kiSUXNFtZk6z1qUDC2ahpswtER44vSk';
-
 function getDshUrl(): string {
   const { protocol, hostname } = window.location;
   const isLocalHost = hostname === 'localhost'
     || /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)
     || hostname.startsWith('[');
   const host = isLocalHost ? `${hostname}:3080` : `${hostname}/dsh`;
-  return `${protocol}//${host}/?token=${DSH_TOKEN}`;
+  return `${protocol}//${host}`;
 }
 
 @Component

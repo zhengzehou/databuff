@@ -69,7 +69,7 @@ CREATE TABLE trace_dc_span (
 ) ENGINE=OLAP
 DUPLICATE KEY(`minutes`, `serviceId`, `resource`)
 PARTITION BY RANGE(`startTime`) ()
-DISTRIBUTED BY HASH(`trace_id`) BUCKETS 3
+DISTRIBUTED BY HASH(`trace_id`) BUCKETS 128
 PROPERTIES (
   "replication_num" = "3",
   "dynamic_partition.enable" = "true",
@@ -99,7 +99,7 @@ CREATE TABLE log_dc_record (
 ) ENGINE=OLAP
 DUPLICATE KEY(`log_time`, `service_id`, `service`)
 PARTITION BY RANGE(`log_time`) ()
-DISTRIBUTED BY HASH(`trace_id`) BUCKETS 3
+DISTRIBUTED BY HASH(`trace_id`) BUCKETS 128
 PROPERTIES (
   "replication_num" = "3",
   "dynamic_partition.enable" = "true",
@@ -585,7 +585,7 @@ CREATE TABLE metric_service_http (
 ) ENGINE=OLAP
 AGGREGATE KEY(`metric_time`, `ts`, `durationRange`, `httpCode`, `httpMethod`, `isIn`, `isOut`, `resource`, `rootComponentType`, `rootResource`, `service`, `service_id`, `service_instance`, `srcService`, `srcServiceId`, `srcServiceInstance`, `url`, `sourceType`)
 PARTITION BY RANGE(`metric_time`) ()
-DISTRIBUTED BY HASH(`service_id`) BUCKETS 3
+DISTRIBUTED BY HASH(`service_id`) BUCKETS 8
 PROPERTIES (
   "replication_num" = "3",
   "dynamic_partition.enable" = "true",
@@ -1187,7 +1187,7 @@ CREATE TABLE metric_service_trace (
 ) ENGINE=OLAP
 AGGREGATE KEY(`metric_time`, `ts`, `errorType`, `hostName`, `httpMethod`, `httpStatusCode`, `resource`, `service`, `service_id`, `service_instance`)
 PARTITION BY RANGE(`metric_time`) ()
-DISTRIBUTED BY HASH(`service_id`) BUCKETS 3
+DISTRIBUTED BY HASH(`service_id`) BUCKETS 8
 PROPERTIES (
   "replication_num" = "3",
   "dynamic_partition.enable" = "true",

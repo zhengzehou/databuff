@@ -134,22 +134,27 @@ public class McpToolCatalog {
                         "Execute a read-only Prometheus instant PromQL query through DataBuff",
                         schema(Map.of(
                                 "query", stringProp("PromQL expression"),
-                                "time", stringProp("Optional evaluation timestamp")),
+                                "time", stringProp("Optional evaluation time: epoch seconds, RFC3339, "
+                                        + "or yyyy-MM-dd HH:mm:ss; defaults to now")),
                                 List.of("query"))),
                 tool("prometheus_query_range",
                         "Execute a read-only Prometheus range PromQL query through DataBuff",
                         schema(Map.of(
                                 "query", stringProp("PromQL expression"),
-                                "start", stringProp("Start timestamp accepted by Prometheus"),
-                                "end", stringProp("End timestamp accepted by Prometheus"),
-                                "step", stringProp("Resolution, for example 60s")),
+                                "start", stringProp("Start time: epoch seconds, RFC3339, "
+                                        + "or yyyy-MM-dd HH:mm:ss"),
+                                "end", stringProp("End time: epoch seconds, RFC3339, "
+                                        + "or yyyy-MM-dd HH:mm:ss"),
+                                "step", stringProp("Resolution such as 30s, 1m, or 5m; must be > 0")),
                                 List.of("query", "start", "end", "step"))),
                 tool("prometheus_series",
                         "Discover Prometheus time series and labels through DataBuff",
                         schema(Map.of(
                                 "match", stringArrayProp("One or more series selectors"),
-                                "start", stringProp("Optional start timestamp"),
-                                "end", stringProp("Optional end timestamp")),
+                                "start", stringProp("Optional start time: epoch seconds, RFC3339, "
+                                        + "or yyyy-MM-dd HH:mm:ss"),
+                                "end", stringProp("Optional end time: epoch seconds, RFC3339, "
+                                        + "or yyyy-MM-dd HH:mm:ss")),
                                 List.of("match"))),
                 tool("prometheus_metadata",
                         "Read Prometheus metric metadata through DataBuff",

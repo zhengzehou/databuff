@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -22,21 +23,30 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 @Service
 public class PrometheusClient {
     private static final Logger log = LoggerFactory.getLogger(PrometheusClient.class);
-    private static final long HISTORICAL_LOOKBACK_SECONDS = 7L * 24L * 60L * 60L;
 
     private final ObjectMapper objectMapper;
     private final PrometheusProperties properties;
     private final HttpClient httpClient;
 
+    @Autowired
     public PrometheusClient(ObjectMapper objectMapper, PrometheusProperties properties) {
+        this(objectMapper, properties, buildHttpClient(properties));
+    }
+
+    PrometheusClient(ObjectMapper objectMapper, PrometheusProperties properties, HttpClient httpClient) {
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
         this.properties = Objects.requireNonNull(properties, "properties");
-        this.httpClient = HttpClient.newBuilder()
+        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
+    }
+
+    private static HttpClient buildHttpClient(PrometheusProperties properties) {
+        return HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(properties.connectTimeoutMs()))
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .version(HttpClient.Version.HTTP_1_1)
@@ -51,7 +61,36 @@ public class PrometheusClient {
             throw new PrometheusException(400, "Invalid Prometheus query parameters");
         }
 
-        boolean historicalSource = shouldUseHistoricalSource(startSec, endSec);
+        long cutoff = properties.historicalCutoffEpochSeconds(System.currentTimeMillis() / 1_000L);
+        List<PrometheusTimeWindow.Window> windows = PrometheusTimeWindow.split(
+                startSec, endSec, cutoff, properties.historicalConfigured());
+        List<RangeResult> results = new ArrayList<>();
+        List<String> notes = new ArrayList<>();
+        for (PrometheusTimeWindow.Window window : windows) {
+            try {
+                results.add(executeRange(query, window.start(), window.end(), stepSeconds, window.historical()));
+            } catch (PrometheusException e) {
+                // 历史源不可用时降级为“仅实时段”，避免整段查询直接失败（历史库常见网关/延迟问题）。
+                if (window.historical() && windows.size() > 1) {
+                    log.warn("Prometheus historical source unavailable, falling back to realtime segment: {}",
+                            e.getMessage());
+                    notes.add("历史数据源不可用，仅返回实时段数据：" + e.getMessage());
+                    continue;
+                }
+                throw e;
+            }
+        }
+        if (results.isEmpty()) {
+            throw new PrometheusException(502, "Prometheus service is unavailable");
+        }
+        if (results.size() == 1 && notes.isEmpty()) {
+            return results.get(0);
+        }
+        return merge(results, notes);
+    }
+
+    private RangeResult executeRange(String query, long startSec, long endSec, long stepSeconds,
+            boolean historicalSource) {
         URI endpoint;
         try {
             endpoint = URI.create(endpoint("query_range", historicalSource));
@@ -127,6 +166,32 @@ public class PrometheusClient {
                 parseMessages(root, "infos"));
     }
 
+    /** 合并历史段与实时段：相同 label 的 series 合并按时间戳去重的样本，并按时间升序排列。 */
+    private static RangeResult merge(List<RangeResult> results, List<String> notes) {
+        Map<Map<String, String>, TreeMap<Long, Double>> merged = new LinkedHashMap<>();
+        List<String> warnings = new ArrayList<>(notes);
+        List<String> infos = new ArrayList<>();
+        for (RangeResult result : results) {
+            warnings.addAll(result.warnings());
+            infos.addAll(result.infos());
+            for (Series series : result.series()) {
+                TreeMap<Long, Double> points = merged.computeIfAbsent(series.labels(), key -> new TreeMap<>());
+                for (Sample sample : series.samples()) {
+                    // 边界点两段都会有，后写入的实时段覆盖历史段，保证最新值优先。
+                    points.put(sample.timestampMillis(), sample.value());
+                }
+            }
+        }
+        List<Series> series = merged.entrySet().stream()
+                .map(entry -> new Series(
+                        entry.getKey(),
+                        entry.getValue().entrySet().stream()
+                                .map(point -> new Sample(point.getKey(), point.getValue()))
+                                .toList()))
+                .toList();
+        return new RangeResult(series, warnings, infos);
+    }
+
     public InstantResult queryInstant(String query, long timeSec) {
         if (!properties.configured()) {
             throw new PrometheusException(503, "Prometheus is not configured or enabled");
@@ -135,7 +200,9 @@ public class PrometheusClient {
             throw new PrometheusException(400, "Invalid Prometheus query parameters");
         }
 
-        boolean historicalSource = shouldUseHistoricalSource(timeSec, timeSec);
+        long cutoff = properties.historicalCutoffEpochSeconds(System.currentTimeMillis() / 1_000L);
+        boolean historicalSource = properties.historicalConfigured()
+                && PrometheusTimeWindow.isHistorical(timeSec, cutoff);
         URI endpoint;
         try {
             endpoint = URI.create(endpoint("query", historicalSource));
@@ -206,14 +273,6 @@ public class PrometheusClient {
                 parseInstantSeries(data.path("result")),
                 parseMessages(root, "warnings"),
                 parseMessages(root, "infos"));
-    }
-
-    private boolean shouldUseHistoricalSource(long startSec, long endSec) {
-        if (!properties.historicalConfigured() || startSec <= 0 || endSec <= 0) {
-            return false;
-        }
-        long cutoff = System.currentTimeMillis() / 1_000L - HISTORICAL_LOOKBACK_SECONDS;
-        return startSec <= cutoff;
     }
 
     private String endpoint(String operation, boolean historicalSource) {
