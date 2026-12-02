@@ -2,6 +2,7 @@ package com.databuff.apm.ingest.skywalking;
 
 import com.databuff.apm.common.time.ApmTimeZones;
 import com.databuff.apm.common.util.ServiceKeyUtil;
+import com.databuff.apm.ingest.log.LogLevel;
 import com.databuff.apm.ingest.otel.OtlLogLine;
 import com.databuff.apm.ingest.trace.remote.TraceDataSources;
 import org.apache.skywalking.apm.network.common.v3.KeyStringValuePair;
@@ -19,6 +20,17 @@ import java.util.Map;
 public final class SkyWalkingLogConverter {
 
     private static final DateTimeFormatter DATETIME = ApmTimeZones.WALL_CLOCK;
+
+    /** 低于该级别的日志在解析阶段直接丢弃，不进入后续映射/序列化/写入。 */
+    private final LogLevel minLogLevel;
+
+    public SkyWalkingLogConverter() {
+        this(LogLevel.INFO);
+    }
+
+    public SkyWalkingLogConverter(LogLevel minLogLevel) {
+        this.minLogLevel = minLogLevel == null ? LogLevel.INFO : minLogLevel;
+    }
 
     public ConvertedLog convert(LogData logData) {
         if (logData == null || logData.getService().isBlank()) {
@@ -39,6 +51,10 @@ public final class SkyWalkingLogConverter {
         }
         attributes.put(TraceDataSources.META_DATA_SOURCE, TraceDataSources.SKY_WALKING);
         String severity = firstNonBlank(attributes.get("level"), attributes.get("severity"), "INFO");
+        int severityNumber = severityNumber(severity);
+        if (!minLogLevel.accepts(severity, severityNumber)) {
+            return null;
+        }
         TraceContext traceContext = logData.getTraceContext();
         String traceId = traceContext.getTraceId();
         String spanId = "";
@@ -59,7 +75,7 @@ public final class SkyWalkingLogConverter {
                 traceId,
                 spanId,
                 severity,
-                severityNumber(severity),
+                severityNumber,
                 body,
                 attributesJson,
                 null);

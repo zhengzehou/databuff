@@ -133,8 +133,9 @@ public class PrometheusToolProvider {
                 if (root.hasNonNull("historicalApiPrefix")) {
                     historicalApiPrefix = normalizePrefix(root.get("historicalApiPrefix").asText("/api/v1"));
                 }
+                // 上限与 PrometheusProperties.maxRangeSeconds() 保持一致（90 天）。
                 maxRangeSeconds = bounded(
-                        root.path("maxRangeSeconds").asInt(DEFAULT_MAX_RANGE_SECONDS), 60, 30 * 24 * 60 * 60);
+                        root.path("maxRangeSeconds").asInt(DEFAULT_MAX_RANGE_SECONDS), 60, 90 * 24 * 60 * 60);
                 maxDataPoints = bounded(
                         root.path("maxDataPoints").asInt(DEFAULT_MAX_DATA_POINTS), 60, 5_000);
                 historicalCutoffSeconds = bounded(
@@ -234,7 +235,7 @@ public class PrometheusToolProvider {
             require(step, "step");
             Double startSeconds = parseTimestamp(start, "start");
             Double endSeconds = parseTimestamp(end, "end");
-            long stepSeconds = parseStepSeconds(step);
+            double stepSeconds = parseStepSeconds(step);
             validateRange(startSeconds, endSeconds, stepSeconds);
             List<PrometheusTimeWindow.Window> windows = PrometheusTimeWindow.split(
                     Math.round(startSeconds), Math.round(endSeconds),
@@ -247,7 +248,7 @@ public class PrometheusToolProvider {
                 params.put("query", List.of(query));
                 params.put("start", List.of(epochParam(window.start())));
                 params.put("end", List.of(epochParam(window.end())));
-                params.put("step", List.of(stepSeconds + "s"));
+                params.put("step", List.of(stepParam(stepSeconds)));
                 try {
                     parts.add(request("/query_range", params, window.historical()));
                 } catch (IllegalArgumentException | IllegalStateException e) {
@@ -258,6 +259,10 @@ public class PrometheusToolProvider {
                     }
                     throw e;
                 }
+            }
+            // 单段且无降级时直接回传原始响应，保留 Prometheus 的 stats 等扩展字段。
+            if (parts.size() == 1 && notes.isEmpty()) {
+                return write(parts.get(0));
             }
             return mergeMatrix(parts, notes);
         }
@@ -303,22 +308,29 @@ public class PrometheusToolProvider {
                 }
                 return write(request("/series", baseParams, historical));
             }
+            List<PrometheusTimeWindow.Window> windows = PrometheusTimeWindow.split(
+                    Math.round(startSeconds), Math.round(endSeconds), cutoff, historicalAvailable);
             List<JsonNode> parts = new ArrayList<>();
             List<String> notes = new ArrayList<>();
-            for (PrometheusTimeWindow.Window window : PrometheusTimeWindow.split(
-                    Math.round(startSeconds), Math.round(endSeconds), cutoff, historicalAvailable)) {
+            for (PrometheusTimeWindow.Window window : windows) {
                 Map<String, List<String>> params = new LinkedHashMap<>(baseParams);
                 params.put("start", List.of(epochParam(window.start())));
                 params.put("end", List.of(epochParam(window.end())));
                 try {
                     parts.add(request("/series", params, window.historical()));
                 } catch (IllegalArgumentException | IllegalStateException e) {
-                    if (window.historical()) {
+                    // 与 queryRange 保持一致：只有存在实时段兜底时才降级，
+                    // 否则纯历史段故障必须抛错，避免静默返回空 data。
+                    if (window.historical() && windows.size() > 1) {
                         notes.add("historical source unavailable, realtime segment only: " + e.getMessage());
                         continue;
                     }
                     throw e;
                 }
+            }
+            // 单段且无降级时直接回传原始响应，保留扩展字段。
+            if (parts.size() == 1 && notes.isEmpty()) {
+                return write(parts.get(0));
             }
             return mergeSeries(parts, notes);
         }
@@ -464,13 +476,17 @@ public class PrometheusToolProvider {
             }
         }
 
+        /** 生成无歧义的 label 集合键：长度前缀避免值中的 '=' / ',' 造成不同集合碰撞。 */
         private String canonicalMetric(JsonNode metric) {
             if (metric == null || !metric.isObject()) {
                 return "";
             }
             TreeMap<String, String> sorted = new TreeMap<>();
             metric.fields().forEachRemaining(entry -> sorted.put(entry.getKey(), entry.getValue().asText("")));
-            return sorted.toString();
+            StringBuilder key = new StringBuilder();
+            sorted.forEach((name, value) -> key.append(name.length()).append(':').append(name)
+                    .append(value.length()).append(':').append(value));
+            return key.toString();
         }
 
         private HttpResponse<String> sendWithRetry(HttpRequest request) throws java.io.IOException, InterruptedException {
@@ -498,7 +514,7 @@ public class PrometheusToolProvider {
             return base + prefix + "/" + normalizedPath;
         }
 
-        private void validateRange(double startSeconds, double endSeconds, long stepSeconds) {
+        private void validateRange(double startSeconds, double endSeconds, double stepSeconds) {
             if (endSeconds <= startSeconds) {
                 throw new IllegalArgumentException("end must be after start");
             }
@@ -508,7 +524,7 @@ public class PrometheusToolProvider {
                         "time range " + rangeSeconds + "s exceeds maxRangeSeconds=" + config.maxRangeSeconds()
                                 + "; narrow the range or split it into smaller windows");
             }
-            long points = rangeSeconds / stepSeconds + 1;
+            long points = (long) Math.floor(rangeSeconds / stepSeconds) + 1;
             if (points > config.maxDataPoints()) {
                 long minStep = (long) Math.ceil(rangeSeconds / (double) Math.max(1, config.maxDataPoints() - 1));
                 throw new IllegalArgumentException(
@@ -564,10 +580,11 @@ public class PrometheusToolProvider {
             }
         }
 
-        private static long parseStepSeconds(String raw) {
+        /** 解析为秒数（可为小数）仅用于点数校验；真正的 step 值原样透传给 Prometheus。 */
+        private static double parseStepSeconds(String raw) {
             String value = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
-            if (value.matches("\\d+")) {
-                long seconds = Long.parseLong(value);
+            if (value.matches("\\d+(?:\\.\\d+)?")) {
+                double seconds = Double.parseDouble(value);
                 if (seconds <= 0) {
                     throw new IllegalArgumentException("step must be greater than 0");
                 }
@@ -593,12 +610,11 @@ public class PrometheusToolProvider {
                 };
                 consumed = matcher.end();
             }
-            long seconds = Math.round(totalSeconds);
-            if (consumed == 0 || consumed != value.length() || seconds <= 0) {
+            if (consumed == 0 || consumed != value.length() || totalSeconds <= 0) {
                 throw new IllegalArgumentException(
                         "step must be a positive duration such as 30s, 1m, or 5m; got: " + raw);
             }
-            return seconds;
+            return totalSeconds;
         }
 
         private static String epochParam(double seconds) {
@@ -606,6 +622,14 @@ public class PrometheusToolProvider {
                 return Long.toString((long) seconds);
             }
             return java.math.BigDecimal.valueOf(seconds).stripTrailingZeros().toPlainString();
+        }
+
+        /** 把解析出的秒数规范化为 Prometheus duration，保留亚秒精度且避免原样透传的大小写问题。 */
+        private static String stepParam(double seconds) {
+            if (seconds >= 1 && seconds == Math.rint(seconds)) {
+                return (long) seconds + "s";
+            }
+            return java.math.BigDecimal.valueOf(seconds).stripTrailingZeros().toPlainString() + "s";
         }
 
         private static String statusDetail(String body) {

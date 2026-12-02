@@ -2,6 +2,7 @@ package com.databuff.apm.ingest.config;
 
 import com.databuff.apm.common.storage.DorisBatchWriter;
 import com.databuff.apm.ingest.gateway.PipelineGateway;
+import com.databuff.apm.ingest.log.LogLevel;
 import com.databuff.apm.ingest.log.OtlpLogDirectWriter;
 import com.databuff.apm.ingest.metric.OtlpMetricDirectWriter;
 import com.databuff.apm.ingest.meta.MetaServiceCollector;
@@ -16,8 +17,8 @@ import org.springframework.context.annotation.Configuration;
 public class OtlpReceiverConfiguration {
 
     @Bean
-    OtelConverter otelConverter() {
-        return new OtelConverter();
+    OtelConverter otelConverter(LogLevel logMinLevel) {
+        return new OtelConverter(logMinLevel);
     }
 
     @Bean

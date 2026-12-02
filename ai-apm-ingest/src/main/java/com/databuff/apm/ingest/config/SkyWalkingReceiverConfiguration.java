@@ -1,6 +1,7 @@
 package com.databuff.apm.ingest.config;
 
 import com.databuff.apm.ingest.gateway.PipelineGateway;
+import com.databuff.apm.ingest.log.LogLevel;
 import com.databuff.apm.ingest.log.OtlpLogDirectWriter;
 import com.databuff.apm.ingest.metric.OtlpMetricDirectWriter;
 import com.databuff.apm.ingest.skywalking.SkyWalkingConverter;
@@ -40,8 +41,8 @@ public class SkyWalkingReceiverConfiguration {
     }
 
     @Bean
-    SkyWalkingLogConverter skyWalkingLogConverter() {
-        return new SkyWalkingLogConverter();
+    SkyWalkingLogConverter skyWalkingLogConverter(LogLevel logMinLevel) {
+        return new SkyWalkingLogConverter(logMinLevel);
     }
 
     @Bean

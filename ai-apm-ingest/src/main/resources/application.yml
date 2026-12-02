@@ -52,6 +52,11 @@ ingest:
     ignore-resource-regex: []
   metric:
     trace-minute-late-flush-grace-ms: 20000
+  log:
+    # 接收日志的最低级别：TRACE/DEBUG/INFO/WARN/ERROR/FATAL（大小写不敏感）
+    # 低于该级别的日志在写入 Doris 前被丢弃；默认 INFO，即不存储 DEBUG/TRACE
+    # Env: INGEST_LOG_MIN_LEVEL
+    min-level: ${INGEST_LOG_MIN_LEVEL:INFO}
   node-id: ingest-1
   cluster:
     enabled: false

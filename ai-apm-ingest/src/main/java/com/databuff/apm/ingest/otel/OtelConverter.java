@@ -7,6 +7,7 @@ import com.databuff.apm.ingest.metric.JvmOtelMetricNormalizer;
 import com.databuff.apm.common.model.DcSpan;
 import com.databuff.apm.common.trace.TraceParentUtil;
 import com.databuff.apm.common.trace.TraceSpanNames;
+import com.databuff.apm.ingest.log.LogLevel;
 import com.databuff.apm.common.time.ApmTimeZones;
 import com.databuff.apm.common.util.ServiceKeyUtil;
 import java.io.IOException;
@@ -46,6 +47,17 @@ public final class OtelConverter {
     private static final ObjectMapper METRIC_JSON = new ObjectMapper();
     private static final DateTimeFormatter DATETIME = ApmTimeZones.WALL_CLOCK;
     private static final char[] HEX = "0123456789abcdef".toCharArray();
+
+    /** 低于该级别的日志在解析阶段直接丢弃，不进入后续映射/序列化/写入。 */
+    private final LogLevel minLogLevel;
+
+    public OtelConverter() {
+        this(LogLevel.INFO);
+    }
+
+    public OtelConverter(LogLevel minLogLevel) {
+        this.minLogLevel = minLogLevel == null ? LogLevel.INFO : minLogLevel;
+    }
 
     /** OTLP ExportTraceServiceRequest → {@link DcSpan} 列表。 */
     /** OTLP ExportTraceServiceRequest → {@link DcSpan} 列表。 */
@@ -385,6 +397,10 @@ public final class OtelConverter {
             String resourceJson = encodeAttributes(resourceAttributes);
             for (ScopeLogs scopeLogs : resourceLogs.getScopeLogsList()) {
                 for (LogRecord logRecord : scopeLogs.getLogRecordsList()) {
+                    // 尽早过滤：级别不达标时连 OtlLogLine 都不构造，也不做 body/attributes 序列化
+                    if (!minLogLevel.accepts(logRecord.getSeverityText(), logRecord.getSeverityNumberValue())) {
+                        continue;
+                    }
                     OtlLogLine line = buildLogLine(
                             serviceName, serviceKey, serviceInstance, hostName, resourceJson, logRecord);
                     if (line != null) {
