@@ -91,10 +91,15 @@ public enum LogLevel {
         return null;
     }
 
+    long preTime = 0;
     /** 未知级别放行，避免误丢数据。 */
     public boolean accepts(String severityText, int severityNumber) {
-        log.info("accept log level {} {}", severityText, severityNumber);
+        severityText = severityText.replace("NG-","");
         LogLevel level = from(severityText, severityNumber);
+        if(System.currentTimeMillis() - preTime > 300_000) {
+            log.info("accept log level {} {} > {} result {}", severityText, severityNumber,level,level == null || level.ordinal() >= ordinal());
+            preTime = System.currentTimeMillis();
+        }
         return level == null || level.ordinal() >= ordinal();
     }
 
