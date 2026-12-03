@@ -82,7 +82,8 @@ class LogToolsTest {
                 List.of("pod-1"),
                 List.of("ERROR"),
                 "timeout",
-                60);
+                60,
+                null);
 
         assertThat(output).contains("\"interval\":60");
         assertThat(output).contains("logCnts");
@@ -90,6 +91,24 @@ class LogToolsTest {
                 List.of("order-api").equals(body.get("services"))
                         && List.of("pod-1").equals(body.get("serviceInstances"))
                         && Integer.valueOf(60).equals(body.get("interval"))));
+    }
+
+    @Test
+    void queryLogTrendEnlargesIntervalWhenBucketCountExceedsCap() {
+        when(logPortalService.trend(any())).thenReturn(Map.of("data", Map.of()));
+
+        // 1 小时按 1 秒粒度是 3600 个桶，超过默认 2000 上限，应自动放大到 2 秒。
+        String output = logTools.queryLogTrend(
+                "2026-07-04 09:00:00",
+                "2026-07-04 10:00:00",
+                null, null, null, null, null,
+                1,
+                null);
+
+        assertThat(output)
+                .contains("\"interval\":2")
+                .contains("\"requestedInterval\":1")
+                .contains("\"downsampled\":true");
     }
 
     private static Map<String, Object> searchResponse() {

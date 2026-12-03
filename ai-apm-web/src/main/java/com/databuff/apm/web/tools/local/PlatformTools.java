@@ -1,5 +1,6 @@
 package com.databuff.apm.web.tools.local;
 
+import com.databuff.apm.common.time.ApmTimeZones;
 import com.databuff.apm.web.portal.PlatformMetricPortalService;
 import com.databuff.apm.web.storage.DorisReadQueryService;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -20,6 +21,11 @@ import java.util.Map;
 @Component
 @Lazy
 public class PlatformTools {
+
+    /** 系列模式默认点数上限，24 小时 × 60 秒 = 1440 点时保持原粒度不变。 */
+    private static final int DEFAULT_MAX_POINTS = 2000;
+
+    private static final int MAX_MAX_POINTS = 10_000;
 
     private final DorisReadQueryService dorisReadQueryService;
     private final PlatformMetricPortalService platformMetricPortalService;
@@ -110,7 +116,10 @@ public class PlatformTools {
             String tag,
             @ToolParam(name = "limit", required = false,
                     description = "For mode=list: max values, default 200")
-            Integer limit) {
+            Integer limit,
+            @ToolParam(name = "maxPoints", required = false,
+                    description = "Series mode only: max points per series, default 2000. Step is enlarged automatically when the range would exceed it.")
+            Integer maxPoints) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("fromTime", fromTime);
         body.put("toTime", toTime);
@@ -123,14 +132,22 @@ public class PlatformTools {
         if (value != null && !value.isBlank()) {
             body.put("value", value.trim());
         }
-        if (stepSeconds != null) {
-            body.put("stepSeconds", stepSeconds);
-        }
         body.put("fill", true);
 
         String normalized = mode == null || mode.isBlank()
                 ? "series"
                 : mode.trim().toLowerCase(Locale.ROOT);
+        int requestedStep = stepSeconds == null ? 60 : Math.max(1, stepSeconds);
+        int pointCap = Math.max(1, Math.min(
+                maxPoints == null ? DEFAULT_MAX_POINTS : maxPoints, MAX_MAX_POINTS));
+        int effectiveStep = requestedStep;
+        if ("series".equals(normalized)) {
+            // 趋势数据按 step 堆点，放大 step 比截断行更合理，桶数不会失真。
+            effectiveStep = fitPointStep(fromTime, toTime, requestedStep, pointCap);
+            body.put("stepSeconds", effectiveStep);
+        } else if (stepSeconds != null) {
+            body.put("stepSeconds", stepSeconds);
+        }
         Map<String, Object> data = switch (normalized) {
             case "summary" -> {
                 putIfNonEmpty(body, "groupBy", groupBy != null && !groupBy.isEmpty() ? groupBy : List.of("metric"));
@@ -152,9 +169,37 @@ public class PlatformTools {
             Map<String, Object> envelope = new LinkedHashMap<>();
             envelope.put("mode", normalized.equals("tagvalues") || normalized.equals("tag_values") ? "list" : normalized);
             envelope.put("data", data);
+            if ("series".equals(normalized) && effectiveStep != requestedStep) {
+                envelope.put("requestedStepSeconds", requestedStep);
+                envelope.put("downsampled", true);
+                envelope.put("note", "requested step " + requestedStep + "s would exceed " + pointCap
+                        + " points; used " + effectiveStep + "s instead");
+            }
             return objectMapper.writeValueAsString(envelope);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Failed to serialize platform metric result", e);
+        }
+    }
+
+    /** 在"请求步长"和"最大点数"之间取较大者，并与门户 clampStep 的 60 秒对齐/1 小时上限保持一致。 */
+    private static int fitPointStep(String fromTime, String toTime, int requestedStep, int maxPoints) {
+        long rangeSeconds = platformRangeSeconds(fromTime, toTime);
+        if (rangeSeconds <= 0) {
+            return requestedStep;
+        }
+        long minimumStep = (rangeSeconds + maxPoints - 1) / maxPoints;
+        long aligned = Math.max(60L, Math.max(requestedStep, minimumStep));
+        aligned = (aligned / 60L) * 60L;
+        return (int) Math.min(3600L, aligned);
+    }
+
+    private static long platformRangeSeconds(String fromTime, String toTime) {
+        try {
+            long fromMillis = ApmTimeZones.wallClockToEpochMilli(fromTime);
+            long toMillis = ApmTimeZones.wallClockToEpochMilli(toTime);
+            return Math.max(0, (toMillis - fromMillis) / 1000);
+        } catch (RuntimeException e) {
+            return 0;
         }
     }
 

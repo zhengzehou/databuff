@@ -1562,11 +1562,16 @@ public class ServicePortalService {
 
         String resolvedServiceId = PortalServiceIdResolver.normalize(serviceId);
 
+        // direction 为可选收敛开关：in 只查上游、out 只查下游，默认 both，保持原有行为。
+        boolean[] directions = resolveTopologyDirections(body);
         appendComponentPeerRelations(
-                serviceId, from, to, upflowServiceStats, downflowServiceStats, peerDisplayNames);
+                serviceId, from, to, upflowServiceStats, downflowServiceStats, peerDisplayNames,
+                directions[0], directions[1]);
 
         if (upflowServiceStats.isEmpty() && downflowServiceStats.isEmpty()) {
-            appendTopologyPeerRelations(serviceId, from, to, upflowServiceStats, downflowServiceStats, peerDisplayNames);
+            appendTopologyPeerRelations(
+                    serviceId, from, to, upflowServiceStats, downflowServiceStats, peerDisplayNames,
+                    directions[0], directions[1]);
         }
 
         peerDisplayNames.putIfAbsent(resolvedServiceId, serviceId);
@@ -4605,36 +4610,58 @@ public class ServicePortalService {
         return null;
     }
 
+    /**
+     * 解析拓扑查询方向，返回 [是否查上游, 是否查下游]。未显式指定时两边都查，与改造前一致。
+     */
+    static boolean[] resolveTopologyDirections(Map<String, Object> body) {
+        String direction = stringValue(body.get("direction"), null);
+        if (direction == null || direction.isBlank()) {
+            boolean includeUp = intValue(body.get("isIn"), 1) == 1;
+            boolean includeDown = intValue(body.get("isOut"), 1) == 1;
+            return new boolean[] {includeUp, includeDown};
+        }
+        if (direction.equalsIgnoreCase("in") || direction.equalsIgnoreCase("upstream")) {
+            return new boolean[] {true, false};
+        }
+        if (direction.equalsIgnoreCase("out") || direction.equalsIgnoreCase("downstream")) {
+            return new boolean[] {false, true};
+        }
+        return new boolean[] {true, true};
+    }
+
     private void appendComponentPeerRelations(
             String serviceId,
             long from,
             long to,
             List<Map<String, Object>> upflowServiceStats,
             List<Map<String, Object>> downflowServiceStats,
-            Map<String, String> peerDisplayNames) {
+            Map<String, String> peerDisplayNames,
+            boolean includeUp,
+            boolean includeDown) {
         Set<String> serviceKeys = metricServiceIdKeys(serviceId);
         List<Future<?>> futures = new ArrayList<>();
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             for (ComponentPeerSpec spec : COMPONENT_PEER_SPECS) {
-                if(spec.tableName.equals(DorisTableNames.METRIC_SERVICE_HTTP)){
-                    System.out.println();
+                if (includeDown) {
+                    futures.add(executor.submit(() ->
+                            appendCombinedPeerStats(
+                                    downflowServiceStats,
+                                    peerDisplayNames,
+                                    spec.componentType(),
+                                    queryComponentPeers(spec, serviceKeys, serviceKeys, true, true, from, to, 200),
+                                    queryComponentPeers(spec, serviceKeys, serviceKeys, true, false, from, to, 200),
+                                    serviceKeys)));
                 }
-                futures.add(executor.submit(() ->
+                if (includeUp) {
+                    futures.add(executor.submit(() ->
                         appendCombinedPeerStats(
-                                downflowServiceStats,
+                                upflowServiceStats,
                                 peerDisplayNames,
                                 spec.componentType(),
-                                queryComponentPeers(spec, serviceKeys, serviceKeys, true, true, from, to, 200),
-                                queryComponentPeers(spec, serviceKeys, serviceKeys, true, false, from, to, 200),
+                                queryComponentPeers(spec, serviceKeys, serviceKeys, false, true, from, to, 200),
+                                queryComponentPeers(spec, serviceKeys, serviceKeys, false, false, from, to, 200),
                                 serviceKeys)));
-                futures.add(executor.submit(() ->
-                    appendCombinedPeerStats(
-                            upflowServiceStats,
-                            peerDisplayNames,
-                            spec.componentType(),
-                            queryComponentPeers(spec, serviceKeys, serviceKeys, false, true, from, to, 200),
-                            queryComponentPeers(spec, serviceKeys, serviceKeys, false, false, from, to, 200),
-                            serviceKeys)));
+                }
             }
             for (Future<?> future : futures) {
                 future.get();
@@ -4652,16 +4679,18 @@ public class ServicePortalService {
             long to,
             List<Map<String, Object>> upflowServiceStats,
             List<Map<String, Object>> downflowServiceStats,
-            Map<String, String> peerDisplayNames) {
+            Map<String, String> peerDisplayNames,
+            boolean includeUp,
+            boolean includeDown) {
         for (TopologyEdge edge : loadTopologyEdges(from, to, 500)) {
-            if (PortalServiceIdResolver.matches(serviceId, edge.dstService())) {
+            if (includeUp && PortalServiceIdResolver.matches(serviceId, edge.dstService())) {
                 upflowServiceStats.add(buildComponentServiceStat(
                         null, edge.srcService(),
                         edge.callCount(), edge.errorCount(), 0,
                         "service.http"));
                 rememberPeer(peerDisplayNames, null, edge.srcService());
             }
-            if (PortalServiceIdResolver.matches(serviceId, edge.srcService())) {
+            if (includeDown && PortalServiceIdResolver.matches(serviceId, edge.srcService())) {
                 downflowServiceStats.add(buildComponentServiceStat(
                         null, edge.dstService(),
                         edge.callCount(), edge.errorCount(), 0,

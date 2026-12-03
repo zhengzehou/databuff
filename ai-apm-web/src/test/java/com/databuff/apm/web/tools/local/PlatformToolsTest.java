@@ -52,6 +52,7 @@ class PlatformToolsTest {
                 "cnt",
                 60,
                 null,
+                null,
                 null);
 
         ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
@@ -82,6 +83,7 @@ class PlatformToolsTest {
                 "gauge",
                 null,
                 null,
+                null,
                 null);
 
         ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
@@ -110,7 +112,8 @@ class PlatformToolsTest {
                 null,
                 null,
                 "metric",
-                50);
+                50,
+                null);
 
         ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
         verify(platformMetricPortalService).tagValues(body.capture());
@@ -118,5 +121,35 @@ class PlatformToolsTest {
         assertThat(body.getValue().get("limit")).isEqualTo(50);
         assertThat(body.getValue().get("metricPrefixes")).isEqualTo(List.of("ingest.write."));
         assertThat(json).contains("\"mode\":\"list\"");
+    }
+
+    @Test
+    void querySelfMonitorMetricsEnlargesStepWhenPointsExceedCap() {
+        when(platformMetricPortalService.query(any())).thenReturn(Map.of("series", List.of()));
+
+        String json = platformTools.querySelfMonitorMetrics(
+                "2026-08-05 20:00:00",
+                "2026-08-05 21:00:00",
+                "series",
+                List.of("ingest.write.fail"),
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of("instance"),
+                "cnt",
+                60,
+                null,
+                null,
+                10);
+
+        ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
+        verify(platformMetricPortalService).query(body.capture());
+        // 1 小时按最多 10 个点计算，步长应放大到 360 秒。
+        assertThat(body.getValue().get("stepSeconds")).isEqualTo(360);
+        assertThat(json)
+                .contains("\"requestedStepSeconds\":60")
+                .contains("\"downsampled\":true");
     }
 }

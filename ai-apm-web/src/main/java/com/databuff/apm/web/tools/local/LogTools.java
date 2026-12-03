@@ -49,15 +49,45 @@ public class LogTools {
             @ToolParam(name = "query", required = false, description = "Optional body keyword")
             String query,
             @ToolParam(name = "interval", required = false, description = "Optional bucket interval in seconds, default 60")
-            Integer interval) {
+            Integer interval,
+            @ToolParam(name = "maxBuckets", required = false, description = "Optional max buckets, default 2000. When the range yields more buckets the interval is enlarged automatically and the effective interval is returned.")
+            Integer maxBuckets) {
         String timeRangeError = validateTimeRange(fromTime, toTime);
         if (timeRangeError != null) {
             return error(timeRangeError);
         }
+        int requestedInterval = interval == null ? 60 : Math.max(1, interval);
+        int bucketCap = Math.max(1, Math.min(maxBuckets == null ? DEFAULT_MAX_BUCKETS : maxBuckets, MAX_MAX_BUCKETS));
+        int effectiveInterval = fitBucketInterval(fromTime, toTime, requestedInterval, bucketCap);
         Map<String, Object> body = filterBody(fromTime, toTime, services, serviceIds, serviceInstances, severities, query);
-        body.put("interval", interval == null ? 60 : Math.max(1, interval));
+        body.put("interval", effectiveInterval);
         Map<String, Object> response = logPortalService.trend(body);
-        return json(wrapTrend(response, fromTime, toTime, interval));
+        return json(wrapTrend(response, fromTime, toTime, requestedInterval, effectiveInterval, bucketCap));
+    }
+
+    /** 趋势类返回按桶堆积，应在源头放大粒度而不是截断行。 */
+    private static final int DEFAULT_MAX_BUCKETS = 2000;
+
+    private static final int MAX_MAX_BUCKETS = 10_000;
+
+    /** 在"请求粒度"和"最大桶数"之间取较大者作为实际间隔，保证桶数不超上限。 */
+    private static int fitBucketInterval(String fromTime, String toTime, int requestedInterval, int maxBuckets) {
+        long rangeSeconds = rangeSeconds(fromTime, toTime);
+        if (rangeSeconds <= 0) {
+            return requestedInterval;
+        }
+        long minimumInterval = (rangeSeconds + maxBuckets - 1) / maxBuckets;
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(requestedInterval, minimumInterval));
+    }
+
+    private static long rangeSeconds(String fromTime, String toTime) {
+        try {
+            long fromMillis = ApmTimeZones.wallClockToEpochMilli(ApmTimeZones.normalizeWallClockText(fromTime));
+            long toMillis = ApmTimeZones.wallClockToEpochMilli(ApmTimeZones.normalizeWallClockText(toTime));
+            return Math.max(0, (toMillis - fromMillis) / 1000);
+        } catch (RuntimeException e) {
+            return 0;
+        }
     }
 
     @Tool(converter = PlainTextToolResultConverter.class, description = "Query paginated log detail lines. Filter by service, service instance, severity, or body keyword. Requires fromTime/toTime. Do not pass traceId or spanId; use queryLogsByTraceId or queryLogsBySpanId instead. serviceInstances maps to OTel service.instance.id, not hostname.")
@@ -207,11 +237,19 @@ public class LogTools {
             Map<String, Object> response,
             String fromTime,
             String toTime,
-            Integer interval) {
+            int requestedInterval,
+            int effectiveInterval,
+            int maxBuckets) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("fromTime", ApmTimeZones.normalizeWallClockText(fromTime));
         result.put("toTime", ApmTimeZones.normalizeWallClockText(toTime));
-        result.put("interval", interval == null ? 60 : Math.max(1, interval));
+        result.put("interval", effectiveInterval);
+        if (effectiveInterval != requestedInterval) {
+            result.put("requestedInterval", requestedInterval);
+            result.put("downsampled", true);
+            result.put("note", "requested interval " + requestedInterval + "s would exceed " + maxBuckets
+                    + " buckets; used " + effectiveInterval + "s instead");
+        }
         result.put("data", response.getOrDefault("data", Map.of()));
         return result;
     }

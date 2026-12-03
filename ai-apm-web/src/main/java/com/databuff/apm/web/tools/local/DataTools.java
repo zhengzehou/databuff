@@ -117,14 +117,18 @@ public class DataTools {
             rows = servicePortalService.basicServices(body);
         }
         int limit = Math.max(1, Math.min(size == null ? 20 : size, 1000));
-        if (rows.size() > limit) {
+        // total 必须在截断前取；否则它恒等于 limit，调用方无法判断是否还有更多数据。
+        int matched = rows.size();
+        if (matched > limit) {
             rows = List.copyOf(rows.subList(0, limit));
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("serviceType", normalized);
         result.put("fromTime", body.get("fromTime"));
         result.put("toTime", body.get("toTime"));
-        result.put("total", rows.size());
+        result.put("total", matched);
+        result.put("returned", rows.size());
+        result.put("truncated", matched > rows.size());
         result.put("data", rows);
         return json(result);
     }
@@ -169,7 +173,7 @@ public class DataTools {
         }
     }
 
-    @Tool(converter = PlainTextToolResultConverter.class, description = "Query upstream and downstream topology for one service by service name. fromTime/toTime are required in yyyy-MM-dd HH:mm:ss; obtain them via getCurrentTimeRange or getTimeRangeAroundTime first.")
+    @Tool(converter = PlainTextToolResultConverter.class, description = "Query upstream and downstream topology for one service by service name. fromTime/toTime are required in yyyy-MM-dd HH:mm:ss; obtain them via getCurrentTimeRange or getTimeRangeAroundTime first. Pass direction=in or out when only one side is needed; size caps peers per direction (default 50).")
     public String queryServiceTopology(
             @ToolParam(name = "serviceName", description = "Service name, not serviceId")
             String serviceName,
@@ -178,7 +182,11 @@ public class DataTools {
             @ToolParam(name = "fromTime", description = "Required start time, format yyyy-MM-dd HH:mm:ss")
             String fromTime,
             @ToolParam(name = "toTime", description = "Required end time, format yyyy-MM-dd HH:mm:ss")
-            String toTime) {
+            String toTime,
+            @ToolParam(name = "direction", required = false, description = "Optional direction: in (upstream only), out (downstream only), both (default)")
+            String direction,
+            @ToolParam(name = "size", required = false, description = "Optional max peers per direction, default 50, max 200")
+            Integer size) {
         if (isBlank(serviceName)) {
             return error("serviceName is required");
         }
@@ -186,16 +194,65 @@ public class DataTools {
         if (timeRangeError != null) {
             return error(timeRangeError);
         }
+        String normalizedDirection = normalizeTopologyDirection(direction);
+        if (normalizedDirection == null) {
+            return error("direction must be one of in, out, both");
+        }
         String from = requireWallClockTime(fromTime, "fromTime");
         String to = requireWallClockTime(toTime, "toTime");
-        Map<String, Object> body = timeRangeBody(50, from, to);
+        int limit = Math.max(1, Math.min(size == null ? 50 : size, 200));
+        Map<String, Object> body = timeRangeBody(limit, from, to);
         body.put("serviceName", serviceName.trim());
         putIfNotBlank(body, "serviceInstance", serviceInstance);
-        return json(Map.of(
-                "fromTime", from,
-                "toTime", to,
-                "serviceName", serviceName.trim(),
-                "data", serviceTopologyForTool(servicePortalService.getServiceInstanceRelations(body))));
+        body.put("direction", normalizedDirection);
+
+        Map<String, Object> data =
+                serviceTopologyForTool(servicePortalService.getServiceInstanceRelations(body));
+        int totalUpflow = listSize(data.get("upflowServiceStats"));
+        int totalDownflow = listSize(data.get("downflowServiceStats"));
+        data.put("upflowServiceStats", capRows(data.get("upflowServiceStats"), limit));
+        data.put("downflowServiceStats", capRows(data.get("downflowServiceStats"), limit));
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("fromTime", from);
+        result.put("toTime", to);
+        result.put("serviceName", serviceName.trim());
+        result.put("direction", normalizedDirection);
+        result.put("size", limit);
+        result.put("totalUpflow", totalUpflow);
+        result.put("totalDownflow", totalDownflow);
+        result.put("truncated", totalUpflow > limit || totalDownflow > limit);
+        result.put("data", data);
+        return json(result);
+    }
+
+    /** 规范化拓扑方向；非法值返回 null，由调用方报错。 */
+    private static String normalizeTopologyDirection(String direction) {
+        if (isBlank(direction)) {
+            return "both";
+        }
+        String normalized = direction.trim().toLowerCase(Locale.ROOT);
+        return switch (normalized) {
+            case "in", "upstream" -> "in";
+            case "out", "downstream" -> "out";
+            case "both" -> "both";
+            default -> null;
+        };
+    }
+
+    private static int listSize(Object value) {
+        return value instanceof List<?> list ? list.size() : 0;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> capRows(Object value, int limit) {
+        if (!(value instanceof List<?> list) || list.isEmpty()) {
+            return List.of();
+        }
+        if (list.size() <= limit) {
+            return (List<Map<String, Object>>) list;
+        }
+        return (List<Map<String, Object>>) list.subList(0, limit);
     }
 
     @Tool(converter = PlainTextToolResultConverter.class, description = "Query trace list for a service call condition. Uses service/call_graph_stats for metric stats and trace/call_spans for trace rows. fromTime/toTime are required in yyyy-MM-dd HH:mm:ss.")

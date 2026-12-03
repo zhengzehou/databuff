@@ -125,9 +125,10 @@ class InspectToolsTest {
                             "message", "boom",
                             "traceId", "t1")));
         });
+        // 真实 errorSpanList 只返回 list，不返回 total；这里按真实结构 mock，
+        // 确保 anomaly 不依赖 total 字段。
         when(tracePortalService.errorSpanList(any())).thenReturn(Map.of(
                 "data", Map.of(
-                        "total", 5L,
                         "list", List.of(Map.of(
                                 "traceId", "trace-err",
                                 "resource", "/checkout",
@@ -155,7 +156,11 @@ class InspectToolsTest {
         assertThat(root.path("alarmMetrics").path("openCount").asLong()).isEqualTo(1L);
         assertThat(root.path("dependencyMetrics").path("detection").path("anomaly").asBoolean()).isTrue();
         assertThat(root.path("dependencyMetrics").path("suspicious")).isNotEmpty();
-        assertThat(root.path("traceMetrics").path("total").asLong()).isEqualTo(5L);
+        assertThat(root.path("traceMetrics").path("detection").path("anomaly").asBoolean())
+                .as("有失败 Trace 样本时必须判定为异常")
+                .isTrue();
+        assertThat(root.path("traceMetrics").path("total").asLong()).isEqualTo(1L);
+        assertThat(root.path("traceMetrics").path("totalIsLowerBound").asBoolean()).isTrue();
         assertThat(root.path("instanceMetrics").path("detection").path("anomaly").asBoolean()).isTrue();
         assertThat(root.path("summary").asText())
                 .contains("ERROR 日志量")

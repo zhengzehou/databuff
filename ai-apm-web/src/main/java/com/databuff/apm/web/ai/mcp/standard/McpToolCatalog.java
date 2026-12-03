@@ -43,7 +43,9 @@ public class McpToolCatalog {
                                 "serviceName", stringProp("Service name"),
                                 "serviceInstance", stringProp("Optional service instance"),
                                 "fromTime", stringProp("Query start time"),
-                                "toTime", stringProp("Query end time")),
+                                "toTime", stringProp("Query end time"),
+                                "direction", stringProp("Optional direction: in, out, or both (default)"),
+                                "size", integerProp("Optional max peers per direction, default 50, max 200")),
                         List.of("serviceName"))),
                 tool("queryTraceListByCondition",
                         "Query trace list by service call condition",
@@ -58,7 +60,9 @@ public class McpToolCatalog {
                                 "size", integerProp("Maximum number of results")))),
                 tool("queryTraceDetail",
                         "Query trace detail by traceId",
-                        schema(Map.of("traceId", stringProp("Trace ID")),
+                        schema(Map.of(
+                                "traceId", stringProp("Trace ID"),
+                                "maxSpans", integerProp("Optional max spans, default 1000, max 1000")),
                         List.of("traceId"))),
                 tool("queryServiceAlarms",
                         "Query alarm data for one service entity",
@@ -178,6 +182,7 @@ public class McpToolCatalog {
     private static Map<String, Object> logTrendSchema() {
         Map<String, Object> props = new LinkedHashMap<>(logFilterSchema());
         props.put("interval", integerProp("Optional bucket interval in seconds, default 60"));
+        props.put("maxBuckets", integerProp("Optional max buckets, default 2000; interval is enlarged when exceeded"));
         return props;
     }
 
@@ -215,7 +220,8 @@ public class McpToolCatalog {
                 Map.entry("value", stringProp("cnt, avg, gauge, auto, sum, max, or min")),
                 Map.entry("stepSeconds", integerProp("Series resolution")),
                 Map.entry("tag", stringProp("List-mode tag")),
-                Map.entry("limit", integerProp("List-mode limit"))),
+                Map.entry("limit", integerProp("List-mode limit")),
+                Map.entry("maxPoints", integerProp("Series mode max points, default 2000; step is enlarged when exceeded"))),
                 List.of("fromTime", "toTime"));
     }
 

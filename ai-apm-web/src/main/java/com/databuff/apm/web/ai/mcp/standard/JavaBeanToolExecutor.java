@@ -71,7 +71,9 @@ public class JavaBeanToolExecutor {
                     safeRequest.serviceName(),
                     safeRequest.serviceInstance(),
                     safeRequest.fromTime(),
-                    safeRequest.toTime());
+                    safeRequest.toTime(),
+                    safeRequest.direction(),
+                    safeRequest.size());
             case "dataTools.queryTraceListByCondition" -> dataTools.queryTraceListByCondition(
                     safeRequest.srcServiceId(),
                     firstNonBlank(safeRequest.serviceId(), safeRequest.service()),
@@ -81,7 +83,8 @@ public class JavaBeanToolExecutor {
                     safeRequest.fromTime(),
                     safeRequest.toTime(),
                     safeRequest.size());
-            case "dataTools.queryTraceDetail" -> dataTools.queryTraceDetail(safeRequest.traceId());
+            case "dataTools.queryTraceDetail" -> dataTools.queryTraceDetail(
+                    safeRequest.traceId());
             case "dataTools.queryServiceAlarms" -> dataTools.queryServiceAlarms(
                     firstNonBlank(safeRequest.serviceId(), safeRequest.service()),
                     safeRequest.status(),
@@ -98,7 +101,8 @@ public class JavaBeanToolExecutor {
                     safeRequest.serviceInstances(),
                     safeRequest.severities(),
                     safeRequest.query(),
-                    safeRequest.interval());
+                    safeRequest.interval(),
+                    safeRequest.maxBuckets());
             case "logTools.queryLogDetail" -> logTools.queryLogDetail(
                     safeRequest.fromTime(),
                     safeRequest.toTime(),
@@ -145,7 +149,8 @@ public class JavaBeanToolExecutor {
                     firstNonBlank(safeRequest.value(), safeRequest.valueMode()),
                     safeRequest.stepSeconds(),
                     safeRequest.tag(),
-                    firstNonNull(safeRequest.limit(), safeRequest.size()));
+                    firstNonNull(safeRequest.limit(), safeRequest.size()),
+                    safeRequest.maxPoints());
             case "dataCatalogTools.listDataTables" -> dataCatalogTools.listDataTables(safeRequest.keyword());
             case "dataCatalogTools.getTableSchema" -> dataCatalogTools.getTableSchema(safeRequest.table());
             case "dataCatalogTools.searchDataFields" ->
@@ -257,7 +262,10 @@ public class JavaBeanToolExecutor {
             String start,
             String end,
             String step,
-            List<String> match) {
+            List<String> match,
+            Integer maxBuckets,
+            Integer maxSpans,
+            Integer maxPoints) {
 
         public static TestToolRequest empty() {
             return new TestToolRequest(
@@ -267,7 +275,8 @@ public class JavaBeanToolExecutor {
                     null, null, null, null, null, null, null, null, null, null, null,
                     null, null,
                     null, null, null, null, null, null, null, null, null, null, null, null,
-                    null, null, null, null, null, null);
+                    null, null, null, null, null, null,
+                    null, null, null);
         }
     }
 }

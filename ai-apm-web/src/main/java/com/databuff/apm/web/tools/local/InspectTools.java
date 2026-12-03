@@ -566,13 +566,21 @@ public class InspectTools {
                 result.put("error", e.getMessage() == null ? "error trace query failed" : e.getMessage());
             }
         }
+        // errorSpanList 的响应里没有 total 字段，只能拿到样本列表。用样本数作为总数下限，
+        // 否则 anomaly 会恒为 false，把"有失败 Trace"误报成"正常"。
+        boolean totalIsLowerBound = total <= 0 && !samples.isEmpty();
+        if (totalIsLowerBound) {
+            total = samples.size();
+        }
+        boolean anomaly = total > 0;
         result.put("total", total);
+        result.put("totalIsLowerBound", totalIsLowerBound);
         result.put("samples", samples);
         Map<String, Object> detection = new LinkedHashMap<>();
-        detection.put("anomaly", total > 0);
+        detection.put("anomaly", anomaly);
         detection.put("total", total);
-        detection.put("reason", total > 0
-                ? "近1小时失败 Trace " + total + " 条"
+        detection.put("reason", anomaly
+                ? "近1小时失败 Trace " + total + " 条" + (totalIsLowerBound ? "（至少）" : "")
                 : "未发现失败 Trace");
         result.put("detection", detection);
         return result;

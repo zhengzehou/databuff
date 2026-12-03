@@ -27,12 +27,12 @@ description: APM 指标、Trace、日志与告警查询规则
 |------|------|
 | 全部服务 | `queryServicesAll(keyword, size, fromTime, toTime)` |
 | 按类型查服务 | `queryServicesByServiceType(serviceType, keyword, size, fromTime, toTime)`，类型：`service`/`web`、`db`、`mq`、`cache`、`remote` |
-| 服务上下游拓扑 | `queryServiceTopology(serviceName, serviceInstance, fromTime, toTime)`，参数是服务名 |
+| 服务上下游拓扑 | `queryServiceTopology(serviceName, serviceInstance, fromTime, toTime, direction, size)`，参数是服务名；`direction` 取 `in`/`out`/`both`（默认），`size` 默认 50 |
 | 条件查 Trace 列表 | `queryTraceListByCondition(...)` |
-| Trace 详情 | `queryTraceDetail(traceId)` |
+| Trace 详情 | `queryTraceDetail(traceId, maxSpans)`，`maxSpans` 默认 1000，响应含真实 span 总数 |
 | 服务告警 | `queryServiceAlarms(serviceId, status, fromTime, toTime)` |
 | 指标明细/聚合/趋势 | `queryMetricData(queryRequests, size)` |
-| 日志量趋势 | `queryLogTrend(fromTime, toTime, services, serviceIds, serviceInstances, severities, query, interval)` |
+| 日志量趋势 | `queryLogTrend(fromTime, toTime, services, serviceIds, serviceInstances, severities, query, interval, maxBuckets)`；桶数超 `maxBuckets`（默认 2000）时自动放大 `interval` 并回传实际值 |
 | 日志明细检索 | `queryLogDetail(...)`，**禁止**传 traceId/spanId |
 | 某 trace 的日志 | `queryLogsByTraceId(traceId, ...)` |
 | 某 span 的日志 | `queryLogsBySpanId(spanId, traceId, ...)` |

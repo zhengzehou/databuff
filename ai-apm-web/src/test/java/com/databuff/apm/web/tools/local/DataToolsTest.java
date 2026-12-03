@@ -79,6 +79,21 @@ class DataToolsTest {
     }
 
     @Test
+    void serviceListReportsMatchedTotalBeforeTruncation() {
+        when(servicePortalService.basicServices(anyMap())).thenReturn(List.of(
+                Map.of("service", "svc-1"),
+                Map.of("service", "svc-2"),
+                Map.of("service", "svc-3")));
+
+        String output = dataTools.queryServicesByServiceType("service", null, 2, null, null);
+
+        assertThat(output)
+                .contains("\"total\":3")
+                .contains("\"returned\":2")
+                .contains("\"truncated\":true");
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void queriesAllServicesFromCatalog() {
         when(servicePortalService.basicServices(anyMap()))
@@ -144,7 +159,7 @@ class DataToolsTest {
 
     @Test
     void rejectsServiceTopologyWithoutTimeRange() {
-        String output = dataTools.queryServiceTopology("service-a", "", null, null);
+        String output = dataTools.queryServiceTopology("service-a", "", null, null, null, null);
 
         assertThat(output)
                 .contains("\"ok\":false")
@@ -158,7 +173,7 @@ class DataToolsTest {
                 .thenReturn(Map.of("nodes", List.of(Map.of("service", "service-a"))));
 
         String output = dataTools.queryServiceTopology(
-                "service-a", "", FROM_TIME, TO_TIME);
+                "service-a", "", FROM_TIME, TO_TIME, null, null);
 
         ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
         verify(servicePortalService).getServiceInstanceRelations(captor.capture());
@@ -179,7 +194,7 @@ class DataToolsTest {
                 .thenReturn(Map.of("nodes", List.of(Map.of("service", "service-a"))));
 
         String output = dataTools.queryServiceTopology(
-                "service-a", "", "2026-06-0812:27:00", "2026-06-0812:37:00");
+                "service-a", "", "2026-06-0812:27:00", "2026-06-0812:37:00", null, null);
 
         ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
         verify(servicePortalService).getServiceInstanceRelations(captor.capture());
@@ -204,10 +219,35 @@ class DataToolsTest {
                 "serviceId2Name", List.of()));
 
         String output = dataTools.queryServiceTopology(
-                "service-a", "", FROM_TIME, TO_TIME);
+                "service-a", "", FROM_TIME, TO_TIME, null, null);
 
         assertThat(output).contains("\"reqInTime\":900.0");
         assertThat(output).contains("\"reqOutTime\":1260.0");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void serviceTopologyAppliesDirectionAndSizeLimit() {
+        when(servicePortalService.getServiceInstanceRelations(anyMap())).thenReturn(Map.of(
+                "upflowServiceStats", List.of(
+                        Map.of("serviceId", "u1"),
+                        Map.of("serviceId", "u2"),
+                        Map.of("serviceId", "u3")),
+                "downflowServiceStats", List.of(Map.of("serviceId", "d1")),
+                "serviceId2Name", List.of()));
+
+        String output = dataTools.queryServiceTopology(
+                "service-a", "", FROM_TIME, TO_TIME, "in", 2);
+
+        ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+        verify(servicePortalService).getServiceInstanceRelations(captor.capture());
+        assertThat(captor.getValue()).containsEntry("direction", "in");
+        assertThat(output)
+                .contains("\"direction\":\"in\"")
+                .contains("\"size\":2")
+                .contains("\"totalUpflow\":3")
+                .contains("\"totalDownflow\":1")
+                .contains("\"truncated\":true");
     }
 
     @Test

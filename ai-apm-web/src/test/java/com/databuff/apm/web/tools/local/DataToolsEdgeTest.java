@@ -56,7 +56,7 @@ class DataToolsEdgeTest {
 
     @Test
     void rejectsBlankServiceNameForTopology() {
-        assertThat(dataTools.queryServiceTopology("", null, FROM_TIME, TO_TIME))
+        assertThat(dataTools.queryServiceTopology("", null, FROM_TIME, TO_TIME, null, null))
                 .contains("\"serviceName is required\"");
     }
 
@@ -79,7 +79,11 @@ class DataToolsEdgeTest {
 
         String output = dataTools.queryServicesByServiceType("service", null, 2, FROM_TIME, TO_TIME);
 
-        assertThat(output).contains("\"total\":2");
+        // total 是截断前的匹配总数，returned 才是实际返回条数。
+        assertThat(output)
+                .contains("\"total\":3")
+                .contains("\"returned\":2")
+                .contains("\"truncated\":true");
     }
 
     @Test
@@ -306,9 +310,28 @@ class DataToolsEdgeTest {
         when(servicePortalService.getServiceInstanceRelations(anyMap()))
                 .thenReturn(Map.of("upflowServiceStats", "not-a-list"));
 
-        String output = dataTools.queryServiceTopology("service-a", "", FROM_TIME, TO_TIME);
+        String output = dataTools.queryServiceTopology("service-a", "", FROM_TIME, TO_TIME, null, null);
 
         assertThat(output).contains("\"upflowServiceStats\":[]");
+    }
+
+    @Test
+    void rejectsUnknownTopologyDirection() {
+        assertThat(dataTools.queryServiceTopology("service-a", "", FROM_TIME, TO_TIME, "sideways", null))
+                .contains("direction must be one of in, out, both");
+    }
+
+    @Test
+    void rejectsUnsupportedAggregationFunction() {
+        MetricQueryRequest request = request("metric_service");
+        MetricQueryAggregation aggregation = new MetricQueryAggregation();
+        aggregation.setField("cnt");
+        aggregation.setFunction("SUM(`cnt`); DROP TABLE metric_service; --");
+        request.setAggregations(List.of(aggregation));
+
+        String output = dataTools.queryMetricData(List.of(request), 10);
+
+        assertThat(output).contains("unsupported aggregation function");
     }
 
     private static MetricQueryRequest request(String measurement) {
