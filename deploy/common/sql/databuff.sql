@@ -1651,3 +1651,149 @@ PROPERTIES ("replication_num" = "3");
 
 INSERT INTO schema_version (id, version, applied_at)
 VALUES (1, 8, NOW());
+
+-- 添加表的热数据进行SSD存储
+ALTER TABLE databuff.trace_dc_span SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.log_dc_record SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_jvm SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_config SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_cpu SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_db SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_db_connection_pool SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_db_connection_pool_get SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_exception SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_flow SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_health_status SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_http SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_http_connection_pool SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_http_connection_pool_get SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_instance SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_io SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_mem SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_mq SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_net SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_object_pool SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_object_pool_get SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_redis SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_rpc SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_remote SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_tcp SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_thread_pool SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_thread_pool_cost SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
+
+ALTER TABLE databuff.metric_service_trace SET (
+    "dynamic_partition.storage_medium" = "HDD",
+    "dynamic_partition.hot_partition_num" = "7"
+    );
