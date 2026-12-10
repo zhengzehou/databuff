@@ -4,6 +4,7 @@ import com.databuff.apm.cluster.v1.AggregationPartialRequest;
 import com.databuff.apm.cluster.v1.ClusterCoordinationServiceGrpc;
 import com.databuff.apm.common.cluster.aggregate.ClusterPartialForwarder;
 import com.databuff.apm.common.cluster.coordination.ClusterInstanceCoordinator;
+import com.databuff.apm.common.support.IngestDropTracker;
 import com.databuff.apm.common.platform.PlatformMetricNames;
 import com.databuff.apm.common.platform.PlatformMetrics;
 import com.databuff.apm.ingest.support.LogRateLimiter;
@@ -105,6 +106,7 @@ public final class GrpcClusterPartialForwarder implements ClusterPartialForwarde
     }
 
     private static void recordForwardFail(String stream) {
+        IngestDropTracker.instance().record(IngestDropTracker.Reason.CLUSTER_FORWARD, 1);
         PlatformMetrics.counter(PlatformMetricNames.clusterForward(stream, PlatformMetricNames.KIND_FAIL)).inc();
         PlatformMetrics.counter(PlatformMetricNames.clusterDrop(stream)).inc();
     }

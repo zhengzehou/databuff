@@ -144,6 +144,11 @@ public final class OtlpIngestService {
         }
     }
 
+    /** trace 队列占用率（0~1），供 Kafka 消费端做 pause/resume。 */
+    public double traceQueueUsage() {
+        return gateway.traceQueueUsage();
+    }
+
     public long tracesIngested() {
         return tracesIngested.get();
     }

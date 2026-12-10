@@ -33,4 +33,9 @@ public final class PipelineGateway {
         }
         return false;
     }
+
+    /** 当前 trace 队列占用率（0~1），用于消费端背压。 */
+    public double traceQueueUsage() {
+        return traceComponent.queueUsage();
+    }
 }

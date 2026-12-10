@@ -2,6 +2,7 @@ package com.databuff.apm.common.storage;
 
 import com.databuff.apm.common.platform.PlatformMetricNames;
 import com.databuff.apm.common.platform.PlatformMetrics;
+import com.databuff.apm.common.support.IngestDropTracker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -259,6 +260,7 @@ public final class DorisStreamLoadSink {
                     e.toString());
             consecutiveFailures.set(0);
             if (!selfMetric) {
+                IngestDropTracker.instance().record(IngestDropTracker.Reason.DORIS_STREAM_LOAD, batch.size());
                 PlatformMetrics.counter(
                                 PlatformMetricNames.write(PlatformMetricNames.KIND_DROP),
                                 PlatformMetricNames.writeDim(table))
@@ -321,6 +323,7 @@ public final class DorisStreamLoadSink {
             return;
         }
         if (!DorisTableNames.METRIC_PLATFORM.equals(table)) {
+            IngestDropTracker.instance().record(IngestDropTracker.Reason.DORIS_QUEUE_FULL, rows);
             PlatformMetrics.counter(
                             PlatformMetricNames.write(PlatformMetricNames.KIND_DROP),
                             PlatformMetricNames.writeDim(table))

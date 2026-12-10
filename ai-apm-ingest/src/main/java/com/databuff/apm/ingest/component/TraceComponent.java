@@ -3,6 +3,7 @@ package com.databuff.apm.ingest.component;
 import com.databuff.apm.common.cluster.aggregate.ClusterPartialForwarder;
 import com.databuff.apm.common.cluster.coordination.ClusterPartitionMembership;
 import com.databuff.apm.common.model.DcSpan;
+import com.databuff.apm.common.support.IngestDropTracker;
 import com.databuff.apm.common.platform.PlatformMetricNames;
 import com.databuff.apm.common.platform.PlatformMetrics;
 import com.databuff.apm.common.serde.DCSpanJsonDecoder;
@@ -256,6 +257,8 @@ public final class TraceComponent extends AbstractComponent<TraceComponent.Trace
                     processSpan(String.valueOf(key), traceEvent);
                 }
             } catch (Exception e) {
+                int lost = event instanceof TraceBatchEvent batch ? batch.spans().size() : 1;
+                IngestDropTracker.instance().record(IngestDropTracker.Reason.PROCESS_ERROR, lost);
                 if (log.isDebugEnabled()) {
                     log.debug("Trace task failed key={} eventType={}: {}", key, eventType(event), e.getMessage(), e);
                 }

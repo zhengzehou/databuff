@@ -1,5 +1,6 @@
 package com.databuff.apm.ingest.pipeline.task;
 
+import com.databuff.apm.common.support.IngestDropTracker;
 import com.databuff.apm.common.platform.PlatformMetricNames;
 import com.databuff.apm.common.platform.PlatformMetrics;
 import com.lmax.disruptor.EventHandler;
@@ -104,6 +105,7 @@ public abstract class AsyncTask implements Task, EventHandler<MutableEvent> {
             return true;
         }
         overflowCount.incrementAndGet();
+        IngestDropTracker.instance().record(IngestDropTracker.Reason.PIPELINE_FULL, 1);
         if (!pipelineDim.isEmpty()) {
             PlatformMetrics.counter(PlatformMetricNames.pipeline(pipelineDim, PlatformMetricNames.KIND_DROP)).inc();
         }

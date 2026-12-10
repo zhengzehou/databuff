@@ -87,6 +87,10 @@ ingest:
     poll-timeout-ms: ${NGINX_KAFKA_POLL_TIMEOUT:100}
     request-time-unit: ${NGINX_KAFKA_TIME_UNIT:milliseconds}
     auto-offset-reset: latest
+    # 背压阈值：trace 队列占用超过 pause-ratio 暂停分区，降到 resume-ratio 以下恢复
+    backpressure-pause-ratio: ${NGINX_KAFKA_PAUSE_RATIO:0.8}
+    backpressure-resume-ratio: ${NGINX_KAFKA_RESUME_RATIO:0.5}
+    backpressure-cooldown-ms: ${NGINX_KAFKA_BACKPRESSURE_COOLDOWN_MS:1000}
     # 调用方 IP → 服务名 解析接口（用于构建服务拓扑）。GET <url>?ip=<纯IP>，返回 JSON，
     # 服务名由 appModule+appName 拼接（如 uletm + apm-service = uletm/apm-service）。
     # 注意：这里配置接口根地址，不要带 ?ip=（IpServiceResolver 会自动拼接）。留空则不解析，用 IP 兜底。
@@ -111,9 +115,10 @@ ingest:
     # Parallel in-flight Stream Loads for trace_dc_span (ready-queue consumers). Env: INGEST_DORIS_TRACE_FLUSH_CONCURRENCY
     # Default 1: each load adds tablet versions; parallel loads blow past Doris's ~2000 version cap on single BE.
     trace-flush-concurrency: ${INGEST_DORIS_TRACE_FLUSH_CONCURRENCY:2}
-    # Primary flush trigger: per-thread buffer hand-off at this estimated NDJSON size (default 50 MiB).
+    # Primary flush trigger: per-thread buffer hand-off at this estimated NDJSON size.
+    # 16 MiB (was 50 MiB): 32-batch ready queue worst-case heap drops from ~1.6 GiB to ~512 MiB.
     # Prefer large/infrequent loads over small/frequent ones (BE: "Please reduce the frequency of loading data").
-    flush-batch-bytes: ${INGEST_DORIS_FLUSH_BATCH_BYTES:52428800}
+    flush-batch-bytes: ${INGEST_DORIS_FLUSH_BATCH_BYTES:16777216}
     # Bounded ready queue depth in batches. Full → drop batch (write.drop).
     # Env: INGEST_DORIS_MAX_READY_BATCHES
     max-ready-batches: ${INGEST_DORIS_MAX_READY_BATCHES:32}
@@ -121,7 +126,7 @@ ingest:
     # Only sinks with hasReady() are touched; default 5s to cut idle scheduler noise.
     flush-check-interval-ms: ${INGEST_DORIS_FLUSH_CHECK_INTERVAL_MS:5000}
     # Time fallback: rotate thread-local buffers and flush remaining rows (default 30s).
-    flush-interval-ms: ${INGEST_DORIS_FLUSH_INTERVAL_MS:30000}
+    flush-interval-ms: ${INGEST_DORIS_FLUSH_INTERVAL_MS:15000}
     # Larger batches need a longer Stream Load wait (default 60s).
     flush-timeout-ms: ${INGEST_DORIS_FLUSH_TIMEOUT_MS:60000}
     username: ${DORIS_USER:root}

@@ -17,13 +17,13 @@ import java.util.Map;
 /** Browser login probe consumed by the DataBuff DSH plugin. */
 @RestController
 @RequestMapping("/api/v1/dsh/auth")
-//@CrossOrigin(
-//        origins =  {"http://localhost:5173", "http://127.0.0.1:3080", "http://localhost:3080"},  // 前端开发服务器地址
-//        allowedHeaders = "*",
-//        methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.OPTIONS},
-//        allowCredentials = "true", // 是否允许携带Cookie等凭证
-//        maxAge = 3600 // 预检请求结果的缓存时间（秒）
-//)
+@CrossOrigin(
+        origins =  {"http://localhost:5173", "http://127.0.0.1:3080", "http://localhost:3080"},  // 前端开发服务器地址
+        allowedHeaders = "*",
+        methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.OPTIONS},
+        allowCredentials = "true", // 是否允许携带Cookie等凭证
+        maxAge = 3600 // 预检请求结果的缓存时间（秒）
+)
 public class DshAuthController {
 
     private static Logger logger = LoggerFactory.getLogger("dsh-auth");
@@ -33,6 +33,14 @@ public class DshAuthController {
     public DshAuthController(JwtTokenService jwtTokenService, McpAuthProperties properties) {
         this.jwtTokenService = jwtTokenService;
         this.properties = properties;
+    }
+    public enum ChatBIRole {
+        // query/inspection/support/operations
+        // 智能问数 智能巡检 产品答疑 运维专家
+        query,
+        inspection,
+        support,
+        operations
     }
 
     @GetMapping("/status")
@@ -55,6 +63,7 @@ public class DshAuthController {
         if (username2.isPresent()) {
             username = username2.get();
             result.put("isAdmin", username.toString().contains("zhengmingzhi"));
+            result.put("role",username.toString().contains("songqing") ? ChatBIRole.operations : ChatBIRole.query);
         }else {
             username = request.getAttribute(RequestAuthSupport.USERNAME_ATTRIBUTE);
         }

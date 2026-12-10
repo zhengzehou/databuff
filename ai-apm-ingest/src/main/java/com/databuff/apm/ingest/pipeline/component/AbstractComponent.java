@@ -65,4 +65,21 @@ public abstract class AbstractComponent<T extends Task> {
         PlatformMetrics.gauge(PlatformMetricNames.pipeline(pipeline, PlatformMetricNames.KIND_QUEUE)).set(used);
         PlatformMetrics.gauge(PlatformMetricNames.pipeline(pipeline, PlatformMetricNames.KIND_QUEUE_CAP)).set(cap);
     }
+
+    /** 队列占用率（0~1），供 Kafka 消费端背压使用。 */
+    public double queueUsage() {
+        TaskPool<T> pool = taskPool;
+        if (pool == null) {
+            return 0D;
+        }
+        long used = 0L;
+        long cap = 0L;
+        for (T task : pool.tasks()) {
+            if (task instanceof AsyncTask asyncTask) {
+                used += asyncTask.usedSlots();
+                cap += asyncTask.bufferSize();
+            }
+        }
+        return cap == 0L ? 0D : (double) used / cap;
+    }
 }

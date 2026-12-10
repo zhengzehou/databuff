@@ -6,6 +6,7 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.errors.WakeupException;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.slf4j.Logger;
@@ -14,8 +15,10 @@ import org.slf4j.LoggerFactory;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -30,9 +33,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 标准 {@code /v1/traces} + {@code /v1/metrics} + {@code /v1/logs} 管线落盘 Doris，与 agent
  * 上传同构，全程无需 protobuf 序列化信封。
  * <p>
- * 消费采用手动提交（{@code enable.auto.commit=false}）：每个 poll 批次在全部入库成功后才
- * {@code commitSync}，之后再拉取下一批；提交失败会重试，仍失败则本批偏移保持落后，重平衡或
- * 重启后重新消费（at-least-once，最多重复一个批次，不丢数据）。
+ * 消费采用手动提交（{@code enable.auto.commit=false}）：每个 poll 批次在没有发生真正丢弃时才
+ * {@code commitSync}；被过滤的噪音/坏行（skippedLines）不阻断提交，因为重放也无法修复它们。
+ * 提交失败会重试，仍失败则本批偏移保持落后，重平衡或重启后重新消费（at-least-once）。
  * Managed as a Spring bean with initMethod/destroyMethod.
  */
 public class NginxKafkaReceiver {
@@ -50,7 +53,15 @@ public class NginxKafkaReceiver {
     private final int pollTimeoutMs;
     private final String autoOffsetReset;
     private final NginxIngestService ingestService;
+    /** trace 队列占用率超过该值时暂停分区消费，改为背压而不是丢数据。 */
+    private final double pauseRatio;
+    /** 占用率降到该值以下时恢复消费。 */
+    private final double resumeRatio;
+    /** 本批发生真正丢弃（droppedRows>0）后暂停消费的冷却时间，避免立即重放同一批形成忙循环。 */
+    private final long dirtyCooldownMs;
 
+    private final Set<TopicPartition> paused = new HashSet<>();
+    private volatile long resumeAfterMs;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private ExecutorService executor;
     private KafkaConsumer<String, String> consumer;
@@ -63,6 +74,21 @@ public class NginxKafkaReceiver {
             int pollTimeoutMs,
             String autoOffsetReset,
             NginxIngestService ingestService) {
+        this(bootstrapServers, topic, groupId, maxPollRecords, pollTimeoutMs, autoOffsetReset,
+                ingestService, 0.8D, 0.5D, 1_000L);
+    }
+
+    public NginxKafkaReceiver(
+            String bootstrapServers,
+            String topic,
+            String groupId,
+            int maxPollRecords,
+            int pollTimeoutMs,
+            String autoOffsetReset,
+            NginxIngestService ingestService,
+            double pauseRatio,
+            double resumeRatio,
+            long dirtyCooldownMs) {
         this.bootstrapServers = bootstrapServers;
         this.topic = topic;
         this.groupId = groupId;
@@ -70,6 +96,9 @@ public class NginxKafkaReceiver {
         this.pollTimeoutMs = pollTimeoutMs;
         this.autoOffsetReset = autoOffsetReset;
         this.ingestService = ingestService;
+        this.pauseRatio = pauseRatio;
+        this.resumeRatio = resumeRatio;
+        this.dirtyCooldownMs = Math.max(0L, dirtyCooldownMs);
     }
 
     public void start() {
@@ -180,6 +209,8 @@ public class NginxKafkaReceiver {
                 break;
             }
             if (records.isEmpty()) {
+                // paused 状态下 poll 返回空，但仍需持续检查是否可以恢复消费。
+                applyBackpressure(null);
                 continue;
             }
 
@@ -191,20 +222,59 @@ public class NginxKafkaReceiver {
                 }
             }
             try {
-                int total = ingestService.ingestLogLines(batch);
-                if (total > 0) {
-                    log.debug("Ingested {} spans from {} nginx log lines on topic {}", total, batch.size(), topic);
+                NginxIngestService.IngestResult result = ingestService.ingestLogLinesWithResult(batch);
+                if (result.accepted() > 0) {
+                    log.debug("Ingested {} spans from {} nginx log lines on topic {}",
+                            result.accepted(), batch.size(), topic);
                 }
-                // Commit this batch synchronously BEFORE polling the next one.
-                // A failed commit (transient network/rebalance) is retried a few times; if it
-                // still fails, offsets stay behind and the batch is re-delivered after a
-                // rebalance/restart (at-least-once), never lost.
+                applyBackpressure(result);
+                if (!result.clean()) {
+                    // 本批内部发生了真正的丢弃（队列满/落库失败）：不能提交 offset。
+                    // skippedLines（噪音/坏行）不计入 clean()，重放无法修复它们。
+                    log.warn("Kafka offset NOT committed: batch had droppedRows={} (skipped={} ignored, topic={})",
+                            result.droppedRows(), result.skippedLines(), topic);
+                    continue;
+                }
+                // 只有确认本批无内部丢失时才提交。提交失败仍保持 offset 落后，重平衡/重启后重放。
                 commitSyncWithRetry();
             } catch (Exception e) {
                 if (running.get()) {
                     log.error("Nginx Kafka batch ingest/commit error: {}", e.getMessage(), e);
                 }
             }
+        }
+    }
+
+    /** 队列占用高或本批不干净时暂停分区；降下来后恢复。poll 仍持续调用以维持消费者心跳。 */
+    private void applyBackpressure(NginxIngestService.IngestResult result) {
+        Set<TopicPartition> assignment = consumer.assignment();
+        if (assignment.isEmpty()) {
+            return;
+        }
+        paused.retainAll(assignment);
+        if (result != null && !result.clean()) {
+            resumeAfterMs = System.currentTimeMillis() + dirtyCooldownMs;
+        }
+        double usage = ingestService.traceQueueUsage();
+        if (paused.isEmpty() && (usage >= pauseRatio || System.currentTimeMillis() < resumeAfterMs)) {
+            boolean queuePressure = usage >= pauseRatio;
+            consumer.pause(assignment);
+            paused.addAll(assignment);
+            // 区分真正的队列背压与「脏批次冷却」，避免 usage=0.00 时打出误导性的 backpressure 日志。
+            if (queuePressure) {
+                log.warn("Paused Kafka partitions for queue backpressure: usage={} pausedPartitions={}",
+                        String.format("%.2f", usage), paused.size());
+            } else {
+                log.warn("Paused Kafka partitions for dirty-batch cooldown: usage={} pausedPartitions={} cooldownMs={}",
+                        String.format("%.2f", usage), paused.size(), dirtyCooldownMs);
+            }
+            return;
+        }
+        if (!paused.isEmpty() && usage <= resumeRatio && System.currentTimeMillis() >= resumeAfterMs) {
+            consumer.resume(new ArrayList<>(paused));
+            log.info("Resumed Kafka partitions after backpressure: usage={}",
+                    String.format("%.2f", usage));
+            paused.clear();
         }
     }
 

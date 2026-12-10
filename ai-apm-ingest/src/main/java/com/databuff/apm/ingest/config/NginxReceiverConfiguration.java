@@ -61,8 +61,12 @@ public class NginxReceiverConfiguration {
             @Value("${ingest.nginx-kafka.max-poll-records:500}") int maxPollRecords,
             @Value("${ingest.nginx-kafka.poll-timeout-ms:100}") int pollTimeoutMs,
             @Value("${ingest.nginx-kafka.auto-offset-reset:earliest}") String autoOffsetReset,
-            NginxIngestService ingestService) {
-        return new NginxKafkaReceiver(bootstrapServers, topic, groupId, maxPollRecords, pollTimeoutMs, autoOffsetReset, ingestService);
+            NginxIngestService ingestService,
+            @Value("${ingest.nginx-kafka.backpressure-pause-ratio:0.8}") double pauseRatio,
+            @Value("${ingest.nginx-kafka.backpressure-resume-ratio:0.5}") double resumeRatio,
+            @Value("${ingest.nginx-kafka.backpressure-cooldown-ms:1000}") long cooldownMs) {
+        return new NginxKafkaReceiver(bootstrapServers, topic, groupId, maxPollRecords, pollTimeoutMs,
+                autoOffsetReset, ingestService, pauseRatio, resumeRatio, cooldownMs);
     }
 
     /** Condition: enable when ingest.nginx-kafka.enabled=true */
