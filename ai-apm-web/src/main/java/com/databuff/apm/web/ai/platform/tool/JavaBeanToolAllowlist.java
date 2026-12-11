@@ -27,7 +27,11 @@ public final class JavaBeanToolAllowlist {
             "bashTools.killShell",
             "platformTools.queryDorisBusinessData",
             "platformTools.querySelfMonitorMetrics",
-            "expertDispatchTool.dispatchExpertTask");
+            "expertDispatchTool.dispatchExpertTask",
+            "wechatWorkTools.sendWechatWorkMessage",
+            "wechatWorkTools.sendWechatWorkMessageByMobile",
+            "wechatWorkTools.queryWechatWorkUserIdByMobile",
+            "wechatWorkTools.sendWechatWorkBotMessage");
 
     private JavaBeanToolAllowlist() {
     }

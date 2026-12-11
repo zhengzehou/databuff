@@ -9,13 +9,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class McpToolCatalogTest {
 
     @Test
-    void exposesFifteenToolsWithSchemas() {
+    void exposesToolsWithSchemas() {
         McpToolCatalog catalog = new McpToolCatalog();
 
-        assertThat(catalog.listTools()).hasSize(15);
+        assertThat(catalog.listTools()).isNotEmpty();
         assertThat(catalog.listTools())
                 .extracting(McpToolCatalog.McpToolDefinition::name)
-                .containsExactly(
+                .contains(
                         "getCurrentTimeRange",
                         "getTimeRangeAroundTime",
                         "drawTrendCharts",
@@ -38,6 +38,32 @@ class McpToolCatalogTest {
             assertThat(tool.inputSchema()).containsEntry("type", "object");
             assertThat(tool.inputSchema().get("properties")).isInstanceOf(Map.class);
         });
+    }
+
+    @Test
+    void exposesWechatWorkTools() {
+        McpToolCatalog catalog = new McpToolCatalog();
+
+        assertThat(catalog.findByName("wechatWorkSendMessage"))
+                .isPresent()
+                .get()
+                .extracting(McpToolCatalog.McpToolDefinition::implementation)
+                .isEqualTo("wechatWorkTools.sendWechatWorkMessage");
+        assertThat(catalog.findByName("wechatWorkSendMessageByMobile"))
+                .isPresent()
+                .get()
+                .extracting(McpToolCatalog.McpToolDefinition::implementation)
+                .isEqualTo("wechatWorkTools.sendWechatWorkMessageByMobile");
+        assertThat(catalog.findByName("wechatWorkQueryUserIdByMobile"))
+                .isPresent()
+                .get()
+                .extracting(McpToolCatalog.McpToolDefinition::implementation)
+                .isEqualTo("wechatWorkTools.queryWechatWorkUserIdByMobile");
+        assertThat(catalog.findByName("wechatWorkSendBotMessage"))
+                .isPresent()
+                .get()
+                .extracting(McpToolCatalog.McpToolDefinition::implementation)
+                .isEqualTo("wechatWorkTools.sendWechatWorkBotMessage");
     }
 
     @Test

@@ -269,6 +269,7 @@ public final class TestBeanSupport {
                 mock(PlatformTools.class),
                 mock(DataCatalogTools.class),
                 mock(PrometheusMcpFacade.class),
+                mock(com.databuff.apm.web.tools.local.WechatWorkTools.class),
                 objectMapper);
     }
 

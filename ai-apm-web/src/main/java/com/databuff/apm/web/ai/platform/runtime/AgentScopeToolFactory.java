@@ -11,6 +11,7 @@ import com.databuff.apm.web.tools.local.InspectTools;
 import com.databuff.apm.web.tools.local.LogTools;
 import com.databuff.apm.web.tools.local.PlatformTools;
 import com.databuff.apm.web.tools.local.TimeTool;
+import com.databuff.apm.web.tools.local.WechatWorkTools;
 import io.agentscope.core.tool.Toolkit;
 import io.agentscope.core.tool.mcp.McpClientWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,6 +49,8 @@ public class AgentScopeToolFactory {
     private RemoteMcpToolRegistrar remoteMcpToolRegistrar;
     @Autowired
     private PrometheusToolProvider prometheusToolProvider;
+    @Autowired
+    private WechatWorkTools wechatWorkTools;
 
     public List<McpClientWrapper> registerTools(Toolkit toolkit, List<AiToolDefinition> tools) {
         List<McpClientWrapper> mcpClients = new ArrayList<>();
@@ -116,6 +119,8 @@ public class AgentScopeToolFactory {
             toolkit.registerTool(bashTools);
         } else if ("platformTools".equals(beanName) && platformTools != null) {
             toolkit.registerTool(platformTools);
+        } else if ("wechatWorkTools".equals(beanName) && wechatWorkTools != null) {
+            toolkit.registerTool(wechatWorkTools);
         } else {
             log.warn("Tool {} implementation {} has no registered local bean", tool.toolId(), implementation);
         }

@@ -164,7 +164,20 @@ public class McpToolCatalog {
                         "Read Prometheus metric metadata through DataBuff",
                         schema(Map.of(
                                 "metric", stringProp("Optional metric name"),
-                                "limit", integerProp("Optional result limit, max 10000")))));
+                                "limit", integerProp("Optional result limit, max 10000")))),
+                tool("wechatWorkSendMessage",
+                        "Send a WeChat Work (企业微信) message to users or departments via the internal message service",
+                        wechatSendMessageSchema()),
+                tool("wechatWorkSendMessageByMobile",
+                        "Send a WeChat Work (企业微信) message to specified people by registered mobile number",
+                        wechatSendByMobileSchema()),
+                tool("wechatWorkQueryUserIdByMobile",
+                        "Look up a WeChat Work userId by mobile number to confirm registration or obtain toUser",
+                        schema(Map.of("mobile", stringProp("Mobile number registered in WeChat Work")),
+                                List.of("mobile"))),
+                tool("wechatWorkSendBotMessage",
+                        "Send a message to a WeChat Work group through a group robot webhook",
+                        wechatBotSchema()));
     }
 
     public List<McpToolDefinition> listTools() {
@@ -225,6 +238,41 @@ public class McpToolCatalog {
                 List.of("fromTime", "toTime"));
     }
 
+    private static Map<String, Object> wechatSendMessageSchema() {
+        return schema(Map.of(
+                "content", stringProp("Message body, plain text (may contain <a> links and newline); not a JSON string"),
+                "toUser", stringProp("Optional WeChat Work accounts separated by |; cannot both be empty with toPart"),
+                "toPart", stringProp("Optional department to broadcast to; cannot both be empty with toUser"),
+                "msgType", stringProp("Optional text (default), textcard, or markdown"),
+                "title", stringProp("Required when msgType=textcard: card title"),
+                "url", stringProp("Required when msgType=textcard: card jump URL"),
+                "agentId", integerProp("Optional 1000043 = test message center; omit for default APM message center"),
+                "msgSource", stringProp("Optional message source override, format module/appName")),
+                List.of("content"));
+    }
+
+    private static Map<String, Object> wechatSendByMobileSchema() {
+        return schema(Map.of(
+                "content", stringProp("Message content, may contain URL and newline; not a JSON string"),
+                "toUserMobile", stringProp("WeChat Work registered mobile(s), separated by |"),
+                "msgType", stringProp("Optional text (default) or textcard"),
+                "title", stringProp("Required when msgType=textcard: card title"),
+                "url", stringProp("Required when msgType=textcard: card jump URL"),
+                "agentId", integerProp("Optional 1000043 = test message center; omit for default APM message center"),
+                "msgSource", stringProp("Optional message source override, format module/appName")),
+                List.of("content", "toUserMobile"));
+    }
+
+    private static Map<String, Object> wechatBotSchema() {
+        return schema(Map.of(
+                "content", stringProp("Message body; text/markdown plain text, textcard supports <div>"),
+                "webhookKey", stringProp("Group robot webhook key"),
+                "msgType", stringProp("Optional text (default), textcard, or markdown"),
+                "mentionedList", stringArrayProp("Optional WeChat Work accounts to @; use @all for everyone"),
+                "mentionedMobileList", stringArrayProp("Optional mobile numbers to @")),
+                List.of("content", "webhookKey"));
+    }
+
     private static String implementationFor(String name) {
         return switch (name) {
             case "getCurrentTimeRange" -> "commonTools.getCurrentTimeRange";
@@ -252,6 +300,10 @@ public class McpToolCatalog {
             case "prometheus_query_range" -> "prometheusMcp.queryRange";
             case "prometheus_series" -> "prometheusMcp.series";
             case "prometheus_metadata" -> "prometheusMcp.metadata";
+            case "wechatWorkSendMessage" -> "wechatWorkTools.sendWechatWorkMessage";
+            case "wechatWorkSendMessageByMobile" -> "wechatWorkTools.sendWechatWorkMessageByMobile";
+            case "wechatWorkQueryUserIdByMobile" -> "wechatWorkTools.queryWechatWorkUserIdByMobile";
+            case "wechatWorkSendBotMessage" -> "wechatWorkTools.sendWechatWorkBotMessage";
             default -> throw new IllegalArgumentException("unknown MCP tool: " + name);
         };
     }

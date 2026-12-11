@@ -10,6 +10,7 @@ import com.databuff.apm.web.tools.local.MetricQueryRequest;
 import com.databuff.apm.web.tools.local.PlatformTools;
 import com.databuff.apm.web.tools.local.TimeTool;
 import com.databuff.apm.web.tools.local.TrendChartSpec;
+import com.databuff.apm.web.tools.local.WechatWorkTools;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
@@ -28,6 +29,7 @@ public class JavaBeanToolExecutor {
     private final PlatformTools platformTools;
     private final DataCatalogTools dataCatalogTools;
     private final PrometheusMcpFacade prometheusMcpFacade;
+    private final WechatWorkTools wechatWorkTools;
     private final ObjectMapper objectMapper;
 
     public JavaBeanToolExecutor(
@@ -39,6 +41,7 @@ public class JavaBeanToolExecutor {
             PlatformTools platformTools,
             DataCatalogTools dataCatalogTools,
             PrometheusMcpFacade prometheusMcpFacade,
+            WechatWorkTools wechatWorkTools,
             ObjectMapper objectMapper) {
         this.commonTools = commonTools;
         this.dataTools = dataTools;
@@ -48,6 +51,7 @@ public class JavaBeanToolExecutor {
         this.platformTools = platformTools;
         this.dataCatalogTools = dataCatalogTools;
         this.prometheusMcpFacade = prometheusMcpFacade;
+        this.wechatWorkTools = wechatWorkTools;
         this.objectMapper = objectMapper;
     }
 
@@ -165,6 +169,17 @@ public class JavaBeanToolExecutor {
                     safeRequest.match(), safeRequest.start(), safeRequest.end());
             case "prometheusMcp.metadata" ->
                     prometheusMcpFacade.metadata(safeRequest.metric(), safeRequest.limit());
+            case "wechatWorkTools.sendWechatWorkMessage" -> wechatWorkTools.sendWechatWorkMessage(
+                    safeRequest.content(), safeRequest.toUser(), safeRequest.toPart(), safeRequest.msgType(),
+                    safeRequest.title(), safeRequest.url(), safeRequest.agentId(), safeRequest.msgSource());
+            case "wechatWorkTools.sendWechatWorkMessageByMobile" -> wechatWorkTools.sendWechatWorkMessageByMobile(
+                    safeRequest.content(), safeRequest.toUserMobile(), safeRequest.msgType(), safeRequest.title(),
+                    safeRequest.url(), safeRequest.agentId(), safeRequest.msgSource());
+            case "wechatWorkTools.queryWechatWorkUserIdByMobile" ->
+                    wechatWorkTools.queryWechatWorkUserIdByMobile(safeRequest.mobile());
+            case "wechatWorkTools.sendWechatWorkBotMessage" -> wechatWorkTools.sendWechatWorkBotMessage(
+                    safeRequest.content(), safeRequest.webhookKey(), safeRequest.msgType(),
+                    safeRequest.mentionedList(), safeRequest.mentionedMobileList());
             default -> throw AiPlatformApiException.badRequest("unsupported implementation: " + implementation);
         };
     }
@@ -265,7 +280,20 @@ public class JavaBeanToolExecutor {
             List<String> match,
             Integer maxBuckets,
             Integer maxSpans,
-            Integer maxPoints) {
+            Integer maxPoints,
+            String content,
+            String toUser,
+            String toPart,
+            String msgType,
+            String title,
+            String url,
+            Integer agentId,
+            String msgSource,
+            String toUserMobile,
+            String mobile,
+            String webhookKey,
+            List<String> mentionedList,
+            List<String> mentionedMobileList) {
 
         public static TestToolRequest empty() {
             return new TestToolRequest(
@@ -276,6 +304,8 @@ public class JavaBeanToolExecutor {
                     null, null,
                     null, null, null, null, null, null, null, null, null, null, null, null,
                     null, null, null, null, null, null,
+                    null, null, null,
+                    null, null, null, null, null, null, null, null, null, null,
                     null, null, null);
         }
     }

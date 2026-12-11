@@ -69,7 +69,15 @@ public final class BuiltInExpertCatalog {
                                 + "(ingest/write/query/Doris health) — not business APM",
                         "platformTools.querySelfMonitorMetrics", now),
                 tool("brain.dispatchExpertTask", "专家路由派发", "Dispatch a subtask to another digital expert; if one expert can finish the user request, pass the full user request as task; otherwise organize the needed info for each expert without dropping user goals",
-                        "expertDispatchTool.dispatchExpertTask", now));
+                        "expertDispatchTool.dispatchExpertTask", now),
+                tool("wechat.sendMessage", "企微消息发送", "Send a WeChat Work (企业微信) message to specified users or departments via the internal message service",
+                        "wechatWorkTools.sendWechatWorkMessage", now),
+                tool("wechat.sendMessageByMobile", "企微手机号发送消息", "Send a WeChat Work message to specified people by registered mobile number",
+                        "wechatWorkTools.sendWechatWorkMessageByMobile", now),
+                tool("wechat.queryUserIdByMobile", "企微手机号查用户ID", "Look up a WeChat Work userId by mobile number",
+                        "wechatWorkTools.queryWechatWorkUserIdByMobile", now),
+                tool("wechat.sendBotMessage", "企微群机器人发消息", "Send a message to a WeChat Work group through a group robot webhook",
+                        "wechatWorkTools.sendWechatWorkBotMessage", now));
     }
 
     /** Shared summary/HTML deliverable skill — bound to every built-in expert. */
@@ -133,7 +141,11 @@ public final class BuiltInExpertCatalog {
                                 "KillShell",
                                 "data.queryMetricData",
                                 "data.queryServiceAlarms",
-                                "inspect.inspectService"),
+                                "inspect.inspectService",
+                                "wechat.sendMessage",
+                                "wechat.sendMessageByMobile",
+                                "wechat.queryUserIdByMobile",
+                                "wechat.sendBotMessage"),
                         List.of(SUMMARY_HTML_SKILL_ID), now),
                 expert("qa", "产品答疑",
                         "解答产品使用与配置含义；查业务/配置与自监控；可执行 DataBuff 平台自身运维变更（调参/重启栈内服务）",

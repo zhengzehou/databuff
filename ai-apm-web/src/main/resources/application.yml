@@ -98,6 +98,15 @@ apm:
     service: ${APM_PASSPORT_SERVICE:databuff}
     connect-timeout-ms: ${APM_PASSPORT_CONNECT_TIMEOUT_MS:5000}
     read-timeout-ms: ${APM_PASSPORT_READ_TIMEOUT_MS:10000}
+  # 企业微信消息服务（内部 ule-msg）：供 AI 工具向企微用户/群发送消息
+  wechat:
+    enabled: ${APM_WECHAT_ENABLED:true}
+    # 内部消息服务 base path（含 /uleMsgWar）
+    base-url: ${APM_WECHAT_BASE_URL:http://pub-ule-msg.http.prd.uledns.com/uleMsgWar}
+    # 消息来源：模块/应用名，如 pub/ule-msg-war
+    msg-source: ${APM_WECHAT_MSG_SOURCE:apm/ai-apm-web}
+    connect-timeout-ms: ${APM_WECHAT_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-ms: ${APM_WECHAT_READ_TIMEOUT_MS:10000}
   alarm:
     lookback-minutes: 5
     evaluation-cron: "0 * * * * ?"

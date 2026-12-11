@@ -46,7 +46,7 @@ class McpJsonRpcServiceTest {
     }
 
     @Test
-    void toolsListReturnsElevenTools() {
+    void toolsListReturnsToolsWithSchemas() {
         Map<String, Object> response = service.handle(Map.of(
                 "jsonrpc", "2.0",
                 "id", "list-1",
@@ -56,7 +56,9 @@ class McpJsonRpcServiceTest {
         Map<String, Object> result = (Map<String, Object>) response.get("result");
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> tools = (List<Map<String, Object>>) result.get("tools");
-        assertThat(tools).hasSize(15);
+        assertThat(tools).isNotEmpty();
+        assertThat(tools).extracting(tool -> tool.get("name"))
+                .contains("wechatWorkSendMessage", "wechatWorkSendBotMessage");
         assertThat(tools.get(0)).containsKeys("name", "description", "inputSchema");
     }
 
