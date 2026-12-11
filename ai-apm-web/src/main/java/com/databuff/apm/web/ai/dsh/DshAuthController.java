@@ -17,13 +17,13 @@ import java.util.Map;
 /** Browser login probe consumed by the DataBuff DSH plugin. */
 @RestController
 @RequestMapping("/api/v1/dsh/auth")
-@CrossOrigin(
-        origins =  {"http://localhost:5173", "http://127.0.0.1:3080", "http://localhost:3080"},  // 前端开发服务器地址
-        allowedHeaders = "*",
-        methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.OPTIONS},
-        allowCredentials = "true", // 是否允许携带Cookie等凭证
-        maxAge = 3600 // 预检请求结果的缓存时间（秒）
-)
+//@CrossOrigin(
+//        origins =  {"http://localhost:5173", "http://127.0.0.1:3080", "http://localhost:3080"},  // 前端开发服务器地址
+//        allowedHeaders = "*",
+//        methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.OPTIONS},
+//        allowCredentials = "true", // 是否允许携带Cookie等凭证
+//        maxAge = 3600 // 预检请求结果的缓存时间（秒）
+//)
 public class DshAuthController {
 
     private static Logger logger = LoggerFactory.getLogger("dsh-auth");
