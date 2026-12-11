@@ -13,6 +13,7 @@ replay.log
 .settings/
 .vscode/
 **/.workbuddy/
+**/data/
 ### OS
 .DS_Store
 Thumbs.db
