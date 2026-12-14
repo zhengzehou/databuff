@@ -2,6 +2,8 @@ package com.databuff.apm.web.auth;
 
 import com.databuff.apm.web.admin.account.PortalUserManagementService;
 import com.databuff.apm.web.admin.settings.SessionIdleSettingsService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
@@ -11,6 +13,7 @@ import java.util.Optional;
 @Service
 public class AuthService {
 
+    private static Logger logger = LoggerFactory.getLogger(AuthService.class.getSimpleName());
     private static final String DEFAULT_CID = "NzhEMjlBOTk3MzkxRjk5MjQyMzMzQzI4";
 
     private final JwtTokenService jwtTokenService;
@@ -44,6 +47,7 @@ public class AuthService {
             return Optional.empty();
         }
         if (!portalUserManagementService.authenticate(account, password)) {
+            logger.error("portalLogin by passport fail {}",account);
             return Optional.empty();
         }
         String normalizedAccount = account.trim();
@@ -76,6 +80,7 @@ public class AuthService {
         Optional<PassportLoginClient.PassportUser> user =
                 passportLoginClient.login(normalizedAccount, password);
         if (user.isEmpty()) {
+            logger.error("portalLoginOrPassport fail {}",account);
             return Optional.empty();
         }
         Map<String, Object> ds = new LinkedHashMap<>();

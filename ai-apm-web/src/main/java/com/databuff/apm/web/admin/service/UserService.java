@@ -6,6 +6,8 @@ import com.databuff.apm.web.config.common.CommonResponse;
 import com.databuff.apm.web.admin.account.PortalUserAccount;
 import com.databuff.apm.web.admin.account.PortalUserManagementService;
 import com.databuff.apm.web.admin.support.OpenSourceMenuCatalog;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.lang.Nullable;
@@ -19,6 +21,7 @@ import java.util.UUID;
 
 @Service
 public class UserService {
+    private static Logger logger = LoggerFactory.getLogger(UserService.class.getSimpleName());
 
     private final AuthService authService;
     private final PortalUserManagementService portalUserManagementService;
@@ -41,10 +44,12 @@ public class UserService {
         String account = stringValue(body.get("account"));
         String password = passwordAesUtil.decrypt(stringValue(body.get("password")));
         if (password == null) {
+            logger.error("user login by account {} encrypt {} {}",account,body.get("password"),stringValue(body.get("password")));
             return CommonResponse.fail(401, "帐号或密码错误");
         }
         Optional<AuthService.PortalLoginPayload> login = authService.portalLoginOrPassport(account, password);
         if (login.isEmpty()) {
+            logger.error("user login by portalLoginOrPassport {} fail",account);
             return CommonResponse.fail(401, "帐号或密码错误");
         }
         return CommonResponse.ok(login.get().body());

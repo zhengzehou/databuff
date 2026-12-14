@@ -93,7 +93,9 @@ public class PassportLoginClient {
             log.warn("Passport login HTTP {} for {}: {}", response.statusCode(), loginUrl, response.body());
             throw new IOException("passport login returned HTTP " + response.statusCode());
         }
-        return response.body();
+        String body = response.body();
+        log.info("postForm login by passpord {} {}",username,body);
+        return body;
     }
 
     /** Visible for tests: decide success and extract the user from a raw response body. */
