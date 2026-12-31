@@ -59,6 +59,12 @@
             <artifactId>mcp-json-jackson2</artifactId>
             <version>0.17.0</version>
         </dependency>
+        <!-- 离线 IP 归属地查询（IPv4/IPv6，官方 xdb 数据随 resources 打包） -->
+        <dependency>
+            <groupId>org.lionsoul</groupId>
+            <artifactId>ip2region</artifactId>
+            <version>3.3.7</version>
+        </dependency>
         <dependency>
             <groupId>io.agentscope</groupId>
             <artifactId>agentscope-extensions-model-openai</artifactId>

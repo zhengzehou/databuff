@@ -5,6 +5,7 @@ import com.databuff.apm.web.tools.local.CommonTools;
 import com.databuff.apm.web.tools.local.DataTools;
 import com.databuff.apm.web.tools.local.DataCatalogTools;
 import com.databuff.apm.web.tools.local.InspectTools;
+import com.databuff.apm.web.tools.local.IpRegionTools;
 import com.databuff.apm.web.tools.local.LogTools;
 import com.databuff.apm.web.tools.local.MetricQueryRequest;
 import com.databuff.apm.web.tools.local.PlatformTools;
@@ -30,6 +31,7 @@ public class JavaBeanToolExecutor {
     private final DataCatalogTools dataCatalogTools;
     private final PrometheusMcpFacade prometheusMcpFacade;
     private final WechatWorkTools wechatWorkTools;
+    private final IpRegionTools ipRegionTools;
     private final ObjectMapper objectMapper;
 
     public JavaBeanToolExecutor(
@@ -42,6 +44,7 @@ public class JavaBeanToolExecutor {
             DataCatalogTools dataCatalogTools,
             PrometheusMcpFacade prometheusMcpFacade,
             WechatWorkTools wechatWorkTools,
+            IpRegionTools ipRegionTools,
             ObjectMapper objectMapper) {
         this.commonTools = commonTools;
         this.dataTools = dataTools;
@@ -52,6 +55,7 @@ public class JavaBeanToolExecutor {
         this.dataCatalogTools = dataCatalogTools;
         this.prometheusMcpFacade = prometheusMcpFacade;
         this.wechatWorkTools = wechatWorkTools;
+        this.ipRegionTools = ipRegionTools;
         this.objectMapper = objectMapper;
     }
 
@@ -180,6 +184,7 @@ public class JavaBeanToolExecutor {
             case "wechatWorkTools.sendWechatWorkBotMessage" -> wechatWorkTools.sendWechatWorkBotMessage(
                     safeRequest.content(), safeRequest.webhookKey(), safeRequest.msgType(),
                     safeRequest.mentionedList(), safeRequest.mentionedMobileList());
+            case "ipRegionTools.queryIpRegion" -> toJson(ipRegionTools.queryIpRegion(safeRequest.ip()));
             default -> throw AiPlatformApiException.badRequest("unsupported implementation: " + implementation);
         };
     }
@@ -293,7 +298,8 @@ public class JavaBeanToolExecutor {
             String mobile,
             String webhookKey,
             List<String> mentionedList,
-            List<String> mentionedMobileList) {
+            List<String> mentionedMobileList,
+            String ip) {
 
         public static TestToolRequest empty() {
             return new TestToolRequest(
@@ -306,7 +312,7 @@ public class JavaBeanToolExecutor {
                     null, null, null, null, null, null,
                     null, null, null,
                     null, null, null, null, null, null, null, null, null, null,
-                    null, null, null);
+                    null, null, null, null);
         }
     }
 }

@@ -1,5 +1,5 @@
 
-Lists of 180 third-party dependencies.
+Lists of 181 third-party dependencies.
      (Eclipse Public License - v 2.0) (GNU Lesser General Public License) Logback Classic Module (ch.qos.logback:logback-classic:1.5.32 - http://logback.qos.ch/logback-classic)
      (Eclipse Public License - v 2.0) (GNU Lesser General Public License) Logback Core Module (ch.qos.logback:logback-core:1.5.32 - http://logback.qos.ch/logback-core)
      (Apache 2) druid (com.alibaba:druid:1.2.27 - https://github.com/alibaba/druid)
@@ -145,6 +145,7 @@ Lists of 180 third-party dependencies.
      (Eclipse Public License v2.0) JUnit Platform Commons (org.junit.platform:junit-platform-commons:1.12.2 - https://junit.org/junit5/)
      (Eclipse Public License v2.0) JUnit Platform Engine API (org.junit.platform:junit-platform-engine:1.12.2 - https://junit.org/junit5/)
      (Public Domain, per Creative Commons CC0) LatencyUtils (org.latencyutils:LatencyUtils:2.0.3 - http://latencyutils.github.io/LatencyUtils/)
+     (The Apache Software License, Version 2.0) ip2region (org.lionsoul:ip2region:3.3.7 - https://github.com/lionsoul2014/ip2region)
      (MIT) mockito-core (org.mockito:mockito-core:5.17.0 - https://github.com/mockito/mockito)
      (MIT) mockito-junit-jupiter (org.mockito:mockito-junit-jupiter:5.17.0 - https://github.com/mockito/mockito)
      (Apache License, Version 2.0) Objenesis (org.objenesis:objenesis:3.3 - http://objenesis.org/objenesis)

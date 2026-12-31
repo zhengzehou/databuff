@@ -31,7 +31,8 @@ public final class JavaBeanToolAllowlist {
             "wechatWorkTools.sendWechatWorkMessage",
             "wechatWorkTools.sendWechatWorkMessageByMobile",
             "wechatWorkTools.queryWechatWorkUserIdByMobile",
-            "wechatWorkTools.sendWechatWorkBotMessage");
+            "wechatWorkTools.sendWechatWorkBotMessage",
+            "ipRegionTools.queryIpRegion");
 
     private JavaBeanToolAllowlist() {
     }

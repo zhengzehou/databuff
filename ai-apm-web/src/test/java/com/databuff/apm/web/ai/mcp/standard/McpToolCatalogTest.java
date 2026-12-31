@@ -85,5 +85,10 @@ class McpToolCatalogTest {
                 .get()
                 .extracting(McpToolCatalog.McpToolDefinition::implementation)
                 .isEqualTo("inspectTools.inspectService");
+        assertThat(catalog.findByName("queryIpRegion"))
+                .isPresent()
+                .get()
+                .extracting(McpToolCatalog.McpToolDefinition::implementation)
+                .isEqualTo("ipRegionTools.queryIpRegion");
     }
 }

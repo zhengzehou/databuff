@@ -109,6 +109,10 @@ public class McpToolCatalog {
                         "Inspect one service: entry metrics, ERROR/WARN/keyword logs, alarms, dependencies, error traces, instances; web also checks exception/JVM/CPU/memory",
                         schema(Map.of("serviceName", stringProp("Service name to inspect")),
                         List.of("serviceName"))),
+                tool("queryIpRegion",
+                        "Query offline IP geolocation (country, province, city, ISP, ISO code) for an IPv4 or IPv6 address",
+                        schema(Map.of("ip", stringProp("IPv4 or IPv6 address to locate")),
+                        List.of("ip"))),
                 tool("listDataTables",
                         "List the curated read-only DataBuff tables exposed to ChatBI",
                         schema(Map.of("keyword", stringProp("Optional table-name filter")))),
@@ -290,6 +294,7 @@ public class McpToolCatalog {
             case "queryLogsByTraceId" -> "logTools.queryLogsByTraceId";
             case "queryLogsBySpanId" -> "logTools.queryLogsBySpanId";
             case "inspectService" -> "inspectTools.inspectService";
+            case "queryIpRegion" -> "ipRegionTools.queryIpRegion";
             case "listDataTables" -> "dataCatalogTools.listDataTables";
             case "getTableSchema" -> "dataCatalogTools.getTableSchema";
             case "searchDataFields" -> "dataCatalogTools.searchDataFields";

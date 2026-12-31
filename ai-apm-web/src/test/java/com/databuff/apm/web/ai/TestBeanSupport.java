@@ -40,6 +40,7 @@ import com.databuff.apm.web.tools.local.CommonTools;
 import com.databuff.apm.web.tools.local.DataTools;
 import com.databuff.apm.web.tools.local.DataCatalogTools;
 import com.databuff.apm.web.tools.local.InspectTools;
+import com.databuff.apm.web.tools.local.IpRegionTools;
 import com.databuff.apm.web.tools.local.LogTools;
 import com.databuff.apm.web.tools.local.PlatformTools;
 import com.databuff.apm.web.tools.local.TimeTool;
@@ -196,6 +197,7 @@ public final class TestBeanSupport {
         setField(factory, "commonTools", commonTools);
         setField(factory, "inspectTools", inspectTools);
         setField(factory, "expertDispatchTool", expertDispatchTool);
+        setField(factory, "ipRegionTools", mock(IpRegionTools.class));
         setField(factory, "remoteMcpToolRegistrar", new RemoteMcpToolRegistrar(new ObjectMapper()));
         setField(factory, "prometheusToolProvider", new PrometheusToolProvider(new ObjectMapper()));
         return factory;
@@ -270,6 +272,7 @@ public final class TestBeanSupport {
                 mock(DataCatalogTools.class),
                 mock(PrometheusMcpFacade.class),
                 mock(com.databuff.apm.web.tools.local.WechatWorkTools.class),
+                mock(IpRegionTools.class),
                 objectMapper);
     }
 

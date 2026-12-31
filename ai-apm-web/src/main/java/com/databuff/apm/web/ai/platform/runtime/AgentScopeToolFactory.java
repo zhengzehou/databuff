@@ -8,6 +8,7 @@ import com.databuff.apm.web.tools.local.BashTools;
 import com.databuff.apm.web.tools.local.CommonTools;
 import com.databuff.apm.web.tools.local.DataTools;
 import com.databuff.apm.web.tools.local.InspectTools;
+import com.databuff.apm.web.tools.local.IpRegionTools;
 import com.databuff.apm.web.tools.local.LogTools;
 import com.databuff.apm.web.tools.local.PlatformTools;
 import com.databuff.apm.web.tools.local.TimeTool;
@@ -51,6 +52,8 @@ public class AgentScopeToolFactory {
     private PrometheusToolProvider prometheusToolProvider;
     @Autowired
     private WechatWorkTools wechatWorkTools;
+    @Autowired
+    private IpRegionTools ipRegionTools;
 
     public List<McpClientWrapper> registerTools(Toolkit toolkit, List<AiToolDefinition> tools) {
         List<McpClientWrapper> mcpClients = new ArrayList<>();
@@ -121,6 +124,8 @@ public class AgentScopeToolFactory {
             toolkit.registerTool(platformTools);
         } else if ("wechatWorkTools".equals(beanName) && wechatWorkTools != null) {
             toolkit.registerTool(wechatWorkTools);
+        } else if ("ipRegionTools".equals(beanName) && ipRegionTools != null) {
+            toolkit.registerTool(ipRegionTools);
         } else {
             log.warn("Tool {} implementation {} has no registered local bean", tool.toolId(), implementation);
         }
