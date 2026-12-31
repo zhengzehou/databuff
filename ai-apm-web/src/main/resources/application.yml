@@ -94,7 +94,7 @@ apm:
   passport:
     # 员工通行证登录（非 admin 账号走此认证，登录入口/参数名不变）。
     # 提交表单：service / accountName / accountPassword；errorCode 为空即认证成功。
-    login-url: ${APM_PASSPORT_LOGIN_URL:http://passport2.uletm.com/api/public/account/login-account-1}
+    login-url: ${APM_PASSPORT_LOGIN_URL:https://passport2.uletm.com/api/public/account/login-account-1}
     service: ${APM_PASSPORT_SERVICE:databuff}
     connect-timeout-ms: ${APM_PASSPORT_CONNECT_TIMEOUT_MS:5000}
     read-timeout-ms: ${APM_PASSPORT_READ_TIMEOUT_MS:10000}

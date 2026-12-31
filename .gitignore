@@ -6,6 +6,7 @@ hs_err_pid*
 replay.log
 
 ### IDE
+.openidea/
 .idea/
 *.iml
 .classpath
