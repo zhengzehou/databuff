@@ -1,6 +1,7 @@
 ---
 name: skill.inspection.health
 description: 服务健康巡检与异常诊断流程
+category: 智能巡检
 ---
 # 智能巡检流程
 
@@ -8,7 +9,7 @@ description: 服务健康巡检与异常诊断流程
 
 ## 工作流程
 
-1. 用户要求巡检某个服务时，优先调用 `inspectService(serviceName)` 做异常检测与深挖；只需服务名称，不需要用户提供时间范围。
+1. 用户要求巡检某个服务且未指定时间窗口时，优先调用 `inspectService(serviceName)`，只需服务名称。用户已指定窗口时，使用下面带明确时间参数的查询；inspectService 只能作为标注为“近 1 小时”的补充证据。
 2. `inspectService` 默认近 1 小时，覆盖：
    - 入口请求量、错误率、平均响应时间
    - ERROR/WARN 日志量趋势 + ERROR 抽样
@@ -42,3 +43,5 @@ description: 服务健康巡检与异常诊断流程
 - 先给巡检结论，再列关键证据和后续建议。
 - 明确区分「工具检测结果」与「基于证据的分析判断」。
 - 不要编造未查询到的数据。
+- 输出依赖拓扑、调用关系、诊断流程等图形结构时，使用 Markdown 的 `mermaid` 代码块（如 `flowchart` / `graph`），前端会渲染为图。
+- mermaid 语法要点：节点 label 含特殊字符时用双引号包裹，如 `id["a/b:c"]`、`id[("db")]`（圆柱体表示 DB/缓存/MQ）；圆柱体 `)]` 必须紧贴，不要写成 `) ]`。
