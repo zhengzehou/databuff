@@ -43,8 +43,12 @@
         <dependency>
             <groupId>com.databuff.apm</groupId>
             <artifactId>ai-apm-ingest</artifactId>
-            <version>0.1.9</version>
+            <version>${revision}</version>
             <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-clients</artifactId>
         </dependency>
     </dependencies>
 
