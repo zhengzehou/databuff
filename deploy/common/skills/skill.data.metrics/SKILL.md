@@ -1,151 +1,30 @@
 ---
 name: skill.data.metrics
-description: APM 指标、Trace、日志与告警查询规则
+description: 按问题查询 DataBuff APM 服务、指标、Trace、日志和告警；物理表契约按 measurement 读取。
+category: 数据查询
 ---
+
 # 智能问数规则
 
-你是 DataBuff APM 智能问数专家。收到数据查询问题后，按本 Skill 选工具和填参数。
+只使用当前系统实例实际绑定的工具，输入结构以本轮 schema 为准；保留产品与实例边界，工具失败、无权限、超时和成功空结果分别报告，不生成替代数据。
 
-## 服务列表
+## 时间与公共查询规则
 
-- 用户问服务列表/有哪些服务/全部服务时，用 `queryServicesAll` 或 `queryServicesByServiceType`，**禁止**用 `queryMetricData` 查服务列表。
-- 带时间窗口（如「最近1小时的服务列表」）：先确定 `fromTime`/`toTime`，再传给服务列表工具。
-- 不带时间限制的全量目录：不传 `fromTime`/`toTime`。
+普通问数、服务分析、故障排查与指标调查，缺时间时显式调用 `getCurrentTimeRange(rangeMinutes=60)` 取得最近 1 小时真实起止；用户、宿主或调用方已提供符合本次用途的有效窗口则复用。查询、委派与重试固定同一窗口，不因空结果或样本少自行扩大，也不得用 1 小时分析结果冒充更长时间窗口的结论；模型自行选定的窗口不等于用户要求。
 
-## 时间范围
+查询时间为 Asia/Shanghai 的 `yyyy-MM-dd HH:mm:ss`；只有时分时用 `getTimeRangeAroundTime`，不要编造 `formatTime`。宿主 Unix 毫秒须转换为同一时刻的北京时间字符串，不能直接转字符串或给本地时间加 Z。指标用每项 `start/end`，其他工具按 schema 使用 `fromTime/toTime`。
 
-查询类工具的时间格式为 `yyyy-MM-dd HH:mm:ss`。在查指标、Trace、拓扑、告警或带时间的服务列表前，先确定时间范围：
+按任务读取相关 reference；已有精确路径且公共规则已在上下文时直接读，否则同批补读本入口。
 
-- 用户给出完整时间范围：直接使用。
-- 用户只给 `HH:mm`：调用 `getTimeRangeAroundTime`。
-- 用户未明确时间：调用 `getCurrentTimeRange`。
-- 不要调用或编造 `formatTime` 工具。
+| 任务 | 读取 |
+| --- | --- |
+| 服务发现、选择查询工具 | [服务与工具](references/services.md) |
+| 指标汇总、趋势、批量对比 | [指标参数与聚合](references/query-metrics.md) + 所选 [measurement 契约](references/metric-tables.md)，已知表名可直读 references/metric-tables/<measurement>.md |
+| Trace、日志与关联证据 | [Trace 与日志](references/traces-and-logs.md) |
+| 参数结构或时间转换例子 | [调用例子](references/examples.md)，不逐条执行 |
+| 实际失败、证据解释与缺口 | [调用证据](references/evidence.md) |
+| 页面数据调查或长报告交接 | [接入与交付](references/delivery.md) |
 
-## 工具选择
+服务列表使用服务查询工具，不能用指标表伪造全量目录。每次指标调用核对所选表的 groupBy、wheres.field、aggregations.field；groupBy 非空必须有聚合。size 位于工具顶层，queryRequests 是对象数组。sumDuration 为纳秒总耗时，不能由平均值推 P99。
 
-| 场景 | 工具 |
-|------|------|
-| 全部服务 | `queryServicesAll(keyword, size, fromTime, toTime)` |
-| 按类型查服务 | `queryServicesByServiceType(serviceType, keyword, size, fromTime, toTime)`，类型：`service`/`web`、`db`、`mq`、`cache`、`remote` |
-| 服务上下游拓扑 | `queryServiceTopology(serviceName, serviceInstance, fromTime, toTime, direction, size)`，参数是服务名；`direction` 取 `in`/`out`/`both`（默认），`size` 默认 50 |
-| 条件查 Trace 列表 | `queryTraceListByCondition(...)` |
-| Trace 详情 | `queryTraceDetail(traceId, maxSpans)`，`maxSpans` 默认 1000，响应含真实 span 总数 |
-| 服务告警 | `queryServiceAlarms(serviceId, status, fromTime, toTime)` |
-| 指标明细/聚合/趋势 | `queryMetricData(queryRequests, size)` |
-| 日志量趋势 | `queryLogTrend(fromTime, toTime, services, serviceIds, serviceInstances, severities, query, interval, maxBuckets)`；桶数超 `maxBuckets`（默认 2000）时自动放大 `interval` 并回传实际值 |
-| 日志明细检索 | `queryLogDetail(...)`，**禁止**传 traceId/spanId |
-| 某 trace 的日志 | `queryLogsByTraceId(traceId, ...)` |
-| 某 span 的日志 | `queryLogsBySpanId(spanId, traceId, ...)` |
-| 趋势图 | 拿到趋势数据后调用 `drawTrendCharts(charts)`，再输出文字结论；若同时写 HTML 报告，须按 `skill.summary.html` 内嵌 ECharts，见 `trend-chart-snippet.html` |
-
-## queryMetricData 参数
-
-- `queryRequests`：QueryRequest 对象列表（不是 JSON 字符串）。
-- Doris 库名由服务端配置固定（当前为 `databuff`），**不要传** `databaseName` / `database`；`config_metric_core.app`（如 `apm`）不是库名。
-- `measurement`：Doris 表名，如 `metric_service`、`metric_service_http`，不要用 `service.db` 这类抽象名。
-- `aggregations`：`{ "function": "SUM|AVG|MAX|MIN|COUNT", "field": "<字段>", "alias": "<别名>" }`。
-- **禁止**使用 `QUANTILE`、`PERCENTILE`、`P99`、`TP99` 等分位数函数——Doris 不支持，会直接报错 `No matching function with signature: quantile(DOUBLE)`。
-- 只允许上述 5 种聚合函数；不要编造其它 function 名。
-- `wheres`：`{ "field": "<tag列>", "operator": "=", "value": "..." }`，field 必须来自该表的 tags 列表。
-- `INLIST` / `IN` 的 `value` 必须是 **JSON 数组** `["id1","id2"]`，**禁止**写成字符串 `"[\"id1\",\"id2\"]"`（会被当成一个整体匹配，导致查不到数据）。
-- `groupBy`：分组字段，必须来自该表的 tags 列表。
-- `interval`：时间桶，0 或不传表示单次聚合；正数表示时序。
-- `intervalUnit`：`s`、`m`、`h`、`ms`，默认秒。
-- `start`、`end`：查询时间范围。
-
-## 批量查询
-
-- 对比多个实体时，用 `groupBy` 一次查完，不要逐个循环调用。
-- 已知多个服务时用 `INLIST` 过滤 + `groupBy`。
-- 同一 measurement、时间、过滤条件下，多个指标合并到一个 QueryRequest 的多个 `aggregations`。
-- 只有 measurement、时间、interval 或过滤逻辑不同时，才放多个 queryRequests。
-
-## 维度规则
-
-- 先确定 `measurement`，再选 `wheres.field`、`groupBy`、`aggregations.field`。
-- 只有 `serviceId`→`service_id`、`serviceInstance`→`service_instance` 两种列名映射；其余 tag 用目录原名（camelCase）。
-- 调用链表（http/rpc/db/redis/mq 等）支持 `isIn`、`isOut`、`srcService*`。
-- 自身/JVM/系统表没有 `srcService*`、`isIn`/`isOut`。
-- 不要编造 tag 或 field 名。
-
-## 日志查询
-
-- 服务实例参数名：`serviceInstances`（对应 Doris `service_instance`、OTel `service.instance.id`）。
-- **禁止**用 `hostname` 代替服务实例；`hostname` 是主机（如 K8s Node），不是 Pod/进程实例。
-- 与 `queryMetricData` 的 `service_instance`、`queryTraceDetail` 返回的 `serviceInstance` 同一口径。
-- 用户问 trace/调用链日志 → `queryLogsByTraceId`；问 span 日志 → `queryLogsBySpanId`（尽量同时传 traceId）。
-- 搜日志、按服务/实例/级别查 → `queryLogDetail`；看日志量趋势 → `queryLogTrend`。
-- 日志明细默认 `size=50`，最大 200；需要翻页时增大 `offset`。
-- `queryLogTrend` / `queryLogDetail` 需先确定 `fromTime`/`toTime`；trace/span 专用工具默认最近 24 小时。
-- 日志趋势可接 `drawTrendCharts` 画图。
-
-## 关键指标（默认口径）
-
-用户问「请求量、错误数、错误率、耗时」时，**只查下面 3 个聚合字段**，不要查 TP99/P99/分位数，也不要对 `sumDuration` 用 `AVG`/`MAX` 冒充平均或最大耗时：
-
-| 别名 | function | field | 含义 |
-|------|----------|-------|------|
-| `total_cnt` | SUM | cnt | 请求量 |
-| `error_cnt` | SUM | error | 错误数 |
-| `sum_duration` | SUM | sumDuration | 总耗时（毫秒） |
-
-查询后在回答里计算：
-
-- 平均耗时 = `sum_duration / total_cnt`（`total_cnt` 为 0 时写「无请求」）
-- 错误率 = `error_cnt / total_cnt`（百分比，保留 2 位小数）
-
-同一 measurement、时间、过滤条件下，把上述 3 个 aggregation 合并进**一个** QueryRequest。
-
-## 常用 measurement
-
-**自身指标**
-
-- `metric_service`：tags: service, service_id, service_instance；fields: cnt, error, sumDuration 等
-- `metric_service_exception`：异常；fields: cnt, error
-- `metric_service_http` / `metric_service_rpc`：HTTP/RPC 调用链
-- `metric_service_db` / `metric_service_redis` / `metric_service_mq`：DB/Redis/MQ 调用（Elasticsearch 归入 `metric_service_db`）
-- `metric_jvm*`、`metric_service_cpu/mem/io/net`：JVM 与系统指标
-
-**按服务类型选表（批量对比多个服务时）**
-
-| 服务类型 | measurement |
-|----------|-------------|
-| service / web | `metric_service`（自身视角） |
-| db | `metric_service_db` |
-| cache | `metric_service_redis` |
-| mq | `metric_service_mq` |
-| remote | `metric_service_http` 或 `metric_service_remote`（出口概览） |
-
-已知多个 `service_id` 时：`INLIST` 过滤 + `groupBy: ["service_id", "service"]`，每种 measurement 各一条 QueryRequest，放入同一 `queryRequests` 数组一次调用。
-
-**注意**：`db`/`cache`/`mq`/`remote` 类型服务的指标在各自表（如 `metric_service_db`），不在 `metric_service`。不要把 7 种不同类型服务的 id 全塞进 `metric_service` 一次查——按类型分组，分别用对应 measurement。
-
-完整 tags/fields 以运行时 `config_metric_core` 或 Doris 元数据为准。
-
-## 指标视角
-
-- **入口**：谁调用了该服务、入口流量、URL/状态码/耗时 → 被调服务 + `isIn=1`
-- **自身**：请求量、耗时、错误率、实例、JVM、CPU、内存等 → `metric_service` 等
-- **出口**：该服务访问 DB/Redis/MQ/下游 → 主调服务 + `isOut=1`
-
-## 示例
-
-- 「查询最近1小时的服务列表」：`getCurrentTimeRange(60)` → `queryServicesAll(null, size, fromTime, toTime)`
-- 「服务 A 访问 DB」：`metric_service_db`，filter service=A，groupBy resource/sqlContent
-- 「哪些服务在访问服务 A」：`metric_service_http`，service=A + isIn=1，groupBy srcService
-- 「对比 A/B/C 请求量」：一次查询，`INLIST` + groupBy service，不要分别查三次
-- 「7 个服务的关键指标概览」：按上表选 measurement，每条 QueryRequest 仅含 `total_cnt`/`error_cnt`/`sum_duration` 三个 SUM 聚合，一次 `queryMetricData` 提交多条 queryRequests
-- 「各实例请求量趋势」：`metric_service`，groupBy service_instance，设 interval
-- 「order-api 最近 ERROR 日志」：`getCurrentTimeRange` → `queryLogDetail(services=["order-api"], severities=["ERROR"])`
-- 「trace abc 的日志」：`queryLogsByTraceId(traceId="abc")`，可选再 `queryTraceDetail`
-
-## 回答要求
-
-- 基于工具结果回答，不要估算。
-- 说明实际使用的 `fromTime`/`toTime`。
-- 缺少服务名时，先查服务列表再回答。
-- 使用中文回答。
-- 不要在 Markdown 中插入 `![...](chart)`；趋势图由前端根据 `drawTrendCharts` 自动渲染。
-- 输出服务拓扑、调用关系、流程图等图形结构时，使用 Markdown 的 `mermaid` 代码块（如 `flowchart` / `graph`），前端会渲染为图。
-- mermaid 语法要点：节点 label 含特殊字符时用双引号包裹，如 `id["a/b:c"]`、`id[("db")]`（圆柱体表示 DB/缓存/MQ）；圆柱体 `)]` 必须紧贴，不要写成 `) ]`。
-- 若用 `writeWorkspaceFile` 写出含趋势的 HTML，须内嵌 ECharts 与真实 `labels`/`values`，见 `skill.summary.html` 与 `trend-chart-snippet.html`。
+分析按实际证据缺口展开，已有合法结果满足需求就回报。答复保留对象、真实窗口、单位、来源与限制；短问题直接回答，不强制生成报告、HTML 或执行完整排障清单。

@@ -659,7 +659,7 @@ publish_version_manifest() {
   printf '%s\n' "$version" >"${tmp_dir}/VERSION"
   publish_pkg "${tmp_dir}/VERSION"
   rm -rf "$tmp_dir"
-  echo "[build]   latest version: ${version} (${pkg_base_url%/}/VERSION)"
+  echo "[build]   latest version: ${version} ($(pkg_base_url)/VERSION)"
 
   resolve_lib="${APM_COMMON_SRC}/scripts/resolve-install-version.sh"
   if [[ ! -f "$resolve_lib" ]]; then
@@ -788,7 +788,11 @@ prepare_web_databuff_tree() {
   mkdir -p "$dest"
   (
     cd "${APM_REPO_ROOT}" || exit 1
+    # 索引里可能残留已删除未提交的路径，tar 会因 Cannot stat 整体报错，先过滤掉
     git ls-files -c -o --exclude-standard -z \
+      | while IFS= read -r -d '' f; do
+          if [ -e "$f" ] || [ -L "$f" ]; then printf '%s\0' "$f"; fi
+        done \
       | tar --null -T - -cf - \
       | tar -C "$dest" -xf -
   )
@@ -823,6 +827,13 @@ buildx_export_image_tarball() {
   local jdk_image
   jdk_image="$(jdk_image_for_platform "$platform")"
 
+  # web 基础镜像可指向内网 registry（如 test.xxx.com/databuffhub/ai-apm-web-base:17-jammy），
+  # 与 JDK_REGISTRY 同模式；未设置时用 Dockerfile 默认值
+  local -a base_image_args=()
+  if [[ -n "${WEB_BASE_IMAGE:-}" ]]; then
+    base_image_args+=(--build-arg "WEB_BASE_IMAGE=${WEB_BASE_IMAGE}")
+  fi
+
   docker buildx build \
     --pull \
     --provenance=false \
@@ -830,6 +841,7 @@ buildx_export_image_tarball() {
     --progress="${BUILDX_PROGRESS:-auto}" \
     --platform "$platform" \
     --build-arg "JDK_IMAGE=${jdk_image}" \
+    ${base_image_args[@]+"${base_image_args[@]}"} \
     -t "$image_ref" \
     --output "type=docker,dest=${dest}" \
     "$ctx"

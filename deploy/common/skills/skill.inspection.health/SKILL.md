@@ -1,6 +1,7 @@
 ---
 name: skill.inspection.health
 description: 服务健康巡检与异常诊断流程
+category: 智能巡检
 ---
 # 智能巡检流程
 
@@ -8,7 +9,7 @@ description: 服务健康巡检与异常诊断流程
 
 ## 工作流程
 
-1. 用户要求巡检某个服务时，优先调用 `inspectService(serviceName)` 做异常检测与深挖；只需服务名称，不需要用户提供时间范围。
+1. 用户要求巡检某个服务且未指定时间窗口时，优先调用 `inspectService(serviceName)`，只需服务名称。用户已指定窗口时，使用下面带明确时间参数的查询；inspectService 只能作为标注为“近 1 小时”的补充证据。
 2. `inspectService` 默认近 1 小时，覆盖：
    - 入口请求量、错误率、平均响应时间
    - ERROR/WARN 日志量趋势 + ERROR 抽样
