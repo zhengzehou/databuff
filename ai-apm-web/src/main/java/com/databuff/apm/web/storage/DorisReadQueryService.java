@@ -71,6 +71,10 @@ public class DorisReadQueryService {
         }
         try (Connection connection = dorisDataSource.getConnection();
              Statement statement = connection.createStatement()) {
+            // Web JDBC URL has no default database; pin to config DB like repository SQL does via qualification.
+            if (defaultDatabase != null && !defaultDatabase.isBlank()) {
+                connection.setCatalog(defaultDatabase);
+            }
             statement.setMaxRows(limit);
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
             // 连接池复用时 JDBC 会话的默认库并不可靠（setCatalog 可能被驱动/连接池跳过），

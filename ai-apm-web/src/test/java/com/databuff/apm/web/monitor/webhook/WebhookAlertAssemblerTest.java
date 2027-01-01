@@ -39,6 +39,8 @@ class WebhookAlertAssemblerTest {
         assertThat(payload).doesNotContainKey("message");
         assertThat(payload.get("alarmId")).isEqualTo("A1");
         assertThat(payload.get("eventId")).isEqualTo("E1");
+        assertThat(payload.get("id")).isEqualTo("E1");
+        assertThat(payload.get("occurredAt")).isEqualTo("2026-08-22T10:38:00Z");
         assertThat(payload.get("severity")).isEqualTo("critical");
         assertThat(payload.get("status")).isEqualTo("firing");
         assertThat(payload.get("source")).isEqualTo("databuff-apm");
@@ -48,7 +50,8 @@ class WebhookAlertAssemblerTest {
         assertThat(payload.get("fingerprint")).isEqualTo("rule:12:service:TimeoutException");
         assertThat(payload.get("rule")).isEqualTo(Map.of("id", 12L, "name", "订单服务错误率"));
         assertThat(payload.get("tags")).isEqualTo(Map.of(
-                "service", "order-service", "ruleName", "订单服务错误率"));
+                "source", "databuff-apm", "service", "order-service",
+                "ruleName", "订单服务错误率"));
         assertThat(payload.get("triggeredAt")).isEqualTo("2026-08-22T10:38:00Z");
         assertThat(payload).doesNotContainKey("resolvedAt");
         assertThat(payload.get("silenced")).isEqualTo(false);
@@ -68,7 +71,9 @@ class WebhookAlertAssemblerTest {
                 "databuff-apm");
 
         assertThat(payload).containsEntry("status", "resolved")
-                .containsEntry("resolvedAt", "2026-08-22T10:40:00Z");
+                .containsEntry("resolvedAt", "2026-08-22T10:40:00Z")
+                .containsEntry("id", "E2")
+                .containsEntry("occurredAt", "2026-08-22T10:40:00Z");
     }
 
     @Test
